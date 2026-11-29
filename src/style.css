@@ -313,7 +313,7 @@ dialog[open]::backdrop{animation:none}
 .home-desktop .quote-widget{padding:clamp(13px,4.5vw,26px)}
 .note-quote{display:grid;grid-template-rows:auto minmax(0,1fr) auto;align-items:center;gap:4px;width:100%;height:100%}
 .quote-open,.quote-close{font:500 42px/.62 var(--font-en);color:var(--muted);opacity:.68}
-.quote-open{justify-self:start}
+.quote-open{justify-self:start;transform:rotate(180deg)}
 .quote-close{justify-self:end}
 .home-desktop .quote-widget .note-text{
  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
