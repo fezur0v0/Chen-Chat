@@ -45,12 +45,11 @@ export function createVoiceRecorder({onFile,onState,notify}){
      const transcript=[...run.words.entries()].sort((a,b)=>a[0]-b[0]).map(([,word])=>word.text).join('').trim().slice(0,12000);
      const ext=blob.type.includes('mp4')?'m4a':blob.type.includes('ogg')?'ogg':'webm';
      await onFile(new File([blob],`语音-${Date.now()}.${ext}`,{type:blob.type}),transcript,Math.min(600,Math.max(.1,(run.stopped-run.started)/1000)),()=>!run.cancelled&&ticket===revision);
-     if(!transcript)notify('录音已保留；当前识别服务未返回文字，可先发送语音。');
     }catch(error){if(!run.cancelled)notify(error.message||'录音未能保存，请重试。');}
     finally{if(current===run){current=null;onState(false);}}
    };
    run.recorder.onerror=()=>{notify('录音中断，请检查麦克风权限后重试。');cancel();};
-   run.started=performance.now();run.recorder.start(250);run.limit=setTimeout(stop,600000);
+   run.started=performance.now();run.recorder.start(250);run.limit=setTimeout(stop,600000);onState(true);
   }catch(error){if(ticket!==revision)return;cancel();notify(error.name==='NotAllowedError'?(globalThis.Capacitor?.isNativePlatform?.()?'App 未能访问麦克风；若系统权限已允许，请更新并重新安装 App 后重试。':'麦克风访问被阻止，请检查浏览器的网站麦克风权限。'):error.message||'麦克风暂时无法使用。');}
  }
  function stop(){const run=current;if(!run||run.recorder?.state!=='recording')return;run.stopped=performance.now();run.recorder.stop();onState(true,true);}

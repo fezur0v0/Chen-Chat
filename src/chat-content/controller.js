@@ -2,26 +2,82 @@ import {voiceFile,analyzeVoice} from './voice-files.js';
 import {formatVoiceTime} from './model.js';
 import {musicIcon} from '../apps/music/icons.js';
 import {createVoiceRecorder} from './recorder.js';
-export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,render,notify}){
+export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,render,notify,sendVoice,insertTranscript}){
  const audio=new Audio();audio.preload='metadata';
  const picker=document.createElement('input');picker.type='file';picker.accept='audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.webm';picker.hidden=true;picker.dataset.chatVoice='';document.body.append(picker);
  let active=null,url='',revision=0,importRevision=0,busy=false,relink=null,loading=false,error='',pendingSession='',seeking=false;
  const drafts=new Set();
- let recordingSession='';
+ let recordingSession='',gesture=null,outcome='';
  const recorder=createVoiceRecorder({notify,onState(active,finishing=false){
   getUI().voiceRecording=active;getUI().voiceFinishing=finishing;
-  if(isChat())render();
+  if(active){if(finishing)gesture=null;paintRecording();return;}
+  const wasFocused=document.activeElement?.matches('[data-voice-action=hold]');
+  gesture=null;outcome='';
+  if(isChat()){
+   render();
+   if(wasFocused&&recordingSession===getState().active)app.querySelector('[data-voice-action=hold], [name=message]')?.focus({preventScroll:true});
+  }
  },async onFile(file,transcript,duration,isCurrent){
-  if(!isCurrent()||!isChat()||recordingSession!==getState().active)return;
-  if(getUI().attachments.length>=6)throw new Error('一次最多添加 6 项附件。');
+  const valid=()=>isCurrent()&&isChat()&&recordingSession===getState().active;
+  if(!valid())return;
+  if(duration<.3)throw new Error('录音太短，请按住再说话。');
+  if(outcome==='text'&&transcript&&insertTranscript(transcript)){getUI().voiceMode=false;return;}
   let metadata;try{metadata=await analyzeVoice(file);}catch{metadata={duration,peaks:[]};}
-  if(!isCurrent()||!isChat()||recordingSession!==getState().active)return;
-  const fileId=crypto.randomUUID();await files(fileId,file);
-  if(!isCurrent()||!isChat()||recordingSession!==getState().active){await files(fileId,null);return;}
-  if(getUI().attachments.length>=6){await files(fileId,null);throw new Error('一次最多添加 6 项附件，录音未加入，请腾出一个位置后重录。');}
-  drafts.add(fileId);getUI().attachments.push({id:crypto.randomUUID(),name:file.name,type:file.type,size:file.size,kind:'voice',data:'',voice:{fileId,...metadata,transcript}});
-  notify('录音已加入待发送内容。');
+  if(!valid())return;
+  const fileId=crypto.randomUUID(),attachment={id:crypto.randomUUID(),name:file.name,type:file.type,size:file.size,kind:'voice',data:'',voice:{fileId,...metadata,transcript}};
+  await files(fileId,file);
+  let kept=false;
+  try{
+   if(!valid())return;
+   if(outcome==='send'&&sendVoice(attachment)){kept=true;return;}
+   const ui=getUI();
+   if(ui.attachments.length>=6)throw new Error('待发送附件已满，请腾出一个位置再录。');
+   drafts.add(fileId);ui.attachments.push(attachment);ui.voiceMode=false;kept=true;
+   notify(outcome==='text'?(transcript?'草稿已达字数上限，录音留在待发送附件中。':'未识别到文字，录音留在待发送附件中。'):'录音留在待发送附件中。');
+  }finally{
+   if(!kept)await files(fileId,null).catch(()=>{});
+  }
  }});
+ function paintRecording(){
+  const hold=app.querySelector('[data-voice-action=hold]'),layer=app.querySelector('.voice-capture');
+  if(!hold||!layer)return;
+  const ui=getUI(),pending=ui.voiceFinishing,recording=Boolean(gesture&&recorder.active&&!pending);
+  hold.disabled=Boolean(pending||ui.voiceBusy||ui.generation?.busy||ui.generation?.hasUnsaved);
+  const keyRecording=recording&&gesture.pointer===undefined;
+  const label=pending?'正在处理录音…':keyRecording?'结束录音':'按住说话';
+  if(hold.textContent!==label)hold.textContent=label;
+  app.querySelector('.voice-compose-row [data-voice-action=mode]').disabled=recorder.active;
+  const reply=app.querySelector('.voice-compose-row .voice-reply');
+  if(reply)reply.disabled=hold.disabled||recorder.active;
+  layer.hidden=!recording;
+  if(!recording)return;
+  layer.dataset.voiceTarget=gesture.target;
+  layer.dataset.ready=String(recorder.recording);
+  const status=layer.querySelector('[data-voice-status]');
+  const text=!recorder.recording?'正在打开麦克风…':gesture.target==='cancel'?'松手取消':gesture.target==='text'?'松手转文字':keyRecording?'再次确认发送':'松手发语音';
+  if(status.textContent!==text)status.textContent=text;
+ }
+ function startHold(origin){
+  const ui=getUI();
+  if(gesture||recorder.active||busy||ui.generation?.busy||ui.generation?.hasUnsaved)return false;
+  stop();document.dispatchEvent(new CustomEvent('chenxin:media-play',{detail:'voice-recording'}));
+  gesture={target:'send',...origin};outcome='';recordingSession=getState().active;
+  void recorder.start();
+  if(!recorder.active)gesture=null;
+  return recorder.active;
+ }
+ function finishHold(target){
+  gesture=null;
+  if(target==='cancel'||!recorder.recording){recorder.cancel();return;}
+  outcome=target;recorder.stop();
+ }
+ function dropTarget(x,y){
+  for(const zone of app.querySelectorAll('[data-voice-zone]')){
+   const box=zone.getBoundingClientRect();
+   if(x>=box.left&&x<=box.right&&y<=box.bottom+10&&y<gesture.startY-20)return zone.dataset.voiceZone;
+  }
+  return 'send';
+ }
  function resolve(key){
   for(const message of getState().sessions.find(s=>s.id===getState().active)?.messages||[]){
    const attachment=message.attachments?.find(a=>a.kind==='voice'&&`${message.id}/${a.id}`===key);if(attachment?.voice)return {message,attachment};
@@ -49,7 +105,7 @@ export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,rende
    if(sent){drafts.delete(id);continue;}
    if(!getUI().attachments.some(a=>a.voice?.fileId===id)){drafts.delete(id);void files(id,null).catch(()=>{});}
   }
-  paint();
+  paint();paintRecording();
  }
  async function play(card){
   const key=card.dataset.voiceKey,entry=resolve(key);if(!entry)return;
@@ -67,13 +123,18 @@ export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,rende
   }catch(e){if(ticket!==revision)return;loading=false;error=e.message?.includes('此浏览器')?e.message:'这段语音暂时无法播放，请重试或补回原音频。';paint();}
  }
  app.addEventListener('click',event=>{
-  if(event.target.closest('[data-voice-action=cancel-record]')){recorder.cancel();return;}
-  if(event.target.closest('[data-voice-action=record]')){
-   if(recorder.recording){recorder.stop();return;}
-   if(recorder.active||busy)return;
-   if(getUI().attachments.length>=6){notify('一次最多添加 6 项附件。');return;}
-   stop();document.dispatchEvent(new CustomEvent('chenxin:media-play',{detail:'voice-recording'}));
-   recordingSession=getState().active;void recorder.start();return;
+  if(event.target.closest('[data-voice-action=mode]')){
+   if(recorder.active)return;
+   const ui=getUI();ui.voiceMode=!ui.voiceMode;render();
+   app.querySelector(ui.voiceMode?'[data-voice-action=hold]':'[name=message]')?.focus({preventScroll:true});
+   return;
+  }
+  if(event.target.closest('[data-voice-action=hold]')){
+   if(event.detail===0){
+    if(gesture&&gesture.pointer===undefined)finishHold(gesture.target);
+    else startHold({});
+   }
+   return;
   }
   const live=event.target.closest('[data-live-voice]');
   if(live){
@@ -86,6 +147,35 @@ export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,rende
   if(!card)return;
   if(action==='play')void play(card);
   if(action==='relink'){relink={key:card.dataset.voiceKey,session:getState().active};picker.value='';picker.click();}
+ });
+ app.addEventListener('pointerdown',e=>{
+  const hold=e.target.closest('[data-voice-action=hold]');
+  if(!hold||hold.disabled||e.button!==0||e.isPrimary===false)return;
+  e.preventDefault();
+  if(startHold({pointer:e.pointerId,startY:e.clientY}))hold.setPointerCapture(e.pointerId);
+ });
+ window.addEventListener('pointermove',e=>{
+  if(!gesture||gesture.pointer!==e.pointerId)return;
+  const target=dropTarget(e.clientX,e.clientY);
+  if(gesture.target!==target){gesture.target=target;paintRecording();}
+ });
+ window.addEventListener('pointerup',e=>{if(gesture?.pointer===e.pointerId)finishHold(dropTarget(e.clientX,e.clientY));});
+ const cancelPointer=e=>{if(gesture?.pointer===e.pointerId)finishHold('cancel');};
+ window.addEventListener('pointercancel',cancelPointer);
+ window.addEventListener('lostpointercapture',cancelPointer);
+ app.addEventListener('contextmenu',e=>{if(e.target.closest('[data-voice-action=hold]'))e.preventDefault();});
+ app.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&isChat()&&getUI().voiceMode&&!getUI().tray){
+   e.preventDefault();
+   if(recorder.active)recorder.cancel();
+   else{getUI().voiceMode=false;render();app.querySelector('[data-voice-action=mode]')?.focus({preventScroll:true});}
+   return;
+  }
+  if(!e.target.matches('[data-voice-action=hold]'))return;
+  if(e.repeat&&(e.key===' '||e.key==='Enter'))e.preventDefault();
+  if(gesture&&gesture.pointer===undefined&&['ArrowLeft','ArrowRight','ArrowDown'].includes(e.key)){
+   e.preventDefault();gesture.target=e.key==='ArrowLeft'?'cancel':e.key==='ArrowRight'?'text':'send';paintRecording();
+  }
  });
  app.addEventListener('pointerdown',e=>{if(e.target.matches('[data-voice-seek]'))seeking=true;});
  window.addEventListener('pointerup',()=>{if(seeking){seeking=false;paint();}});window.addEventListener('pointercancel',()=>{if(seeking){seeking=false;paint();}});

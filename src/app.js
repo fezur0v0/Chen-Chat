@@ -52,12 +52,30 @@ const takeawayApp=createTakeawayApp({app,getState:()=>state,persist,notify});
 const musicApp=createMusicApp({app,getState:()=>state,setState:value=>{state=value;},persist,notify,compressImage});
 const promptLibraries=createPromptLibraries({app,getState:()=>state,setState:value=>{state=value;},persist,notify});
 const stickerLibrary=createStickerLibrary({app,getState:()=>state,setState:value=>{state=value;},getUI:()=>chatUI,persist,notify,compressImage});
-const chatMedia=createChatMedia({app,getState:()=>state,getUI:()=>chatUI,isChat:()=>page==='chat',render,notify});
+const chatMedia=createChatMedia({app,getState:()=>state,getUI:()=>chatUI,isChat:()=>page==='chat',render,notify,sendVoice,insertTranscript});
 const generation=createChatGeneration({getState:()=>state,setState:value=>{state=value;},persist,render:renderGeneration});
 const backupManager=createBackupManager({app,getState:()=>state,storage,media:{music:musicFile,voice:voiceFile},persist,notify,applyRestored,canStart:()=>!musicApp.ui.busy&&!galleryApp.ui.busy&&!chatUI.voiceBusy&&!chatUI.voiceRecording&&!generation.isBusy()});
 const sidebarItemMenu=createSidebarItemMenu({getState:()=>state,setState:value=>{state=value;},persist,notify,onChange:({kind,id,operation,previousActive})=>{if(kind==='session'&&operation==='delete'&&previousActive===id){composeDraft='';chatUI.attachments=[];chatUI.replyTo=null;composerSession=state.active;}render();}});
 function notify(value){const n=document.querySelector('#notice');n.textContent=value;n.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.classList.remove('visible'),3500);}
 function persist(){try{saveState(storage,state);return true;}catch{notify('本机存储不足或不可用。修改尚未保存，请导出备份或换一张更小的图片。');return false;}}
+function saveChatMessage(value,attachments){
+ const session=state.sessions.find(s=>s.id===state.active),title=session.title;
+ if(!addDraftMessage(state,value,attachments,chatUI.replyTo))return false;
+ if(!persist()){session.messages.pop();session.title=title;return false;}
+ chatUI.replyTo=null;chatUI.tray='';
+ return true;
+}
+function sendVoice(attachment){
+ if(generation.busy(state.active)||chatUI.generation?.hasUnsaved)return false;
+ return saveChatMessage('',[attachment]);
+}
+function insertTranscript(text){
+ const {start,end}=selection;
+ const next=composeDraft.slice(0,start)+text+composeDraft.slice(end);
+ if(next.length>12000)return false;
+ composeDraft=next;selection={start:start+text.length,end:start+text.length};
+ return true;
+}
 function saveNotice(text){if(persist())notify(text);}
 bindProvider(app,{getState:()=>state,persist,notify});
 function applyAppearance(){const root=document.documentElement,a=state.appearance;root.dataset.theme=state.theme;root.style.setProperty('--accent',a.accent);const rgb=a.accent.slice(1).match(/../g).map(c=>parseInt(c,16));root.style.setProperty('--tint',rgb.join(' '));const luminance=rgb.map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);root.style.setProperty('--accent-ink',luminance>.179?'#000000':'#ffffff');root.style.setProperty('--glass-alpha',a.opacity/100);root.style.setProperty('--glass-blur',`${a.blur}px`);root.style.setProperty('--wall-image',a.wallpaper?`url("${a.wallpaper}")`:'none');root.style.setProperty('--splash-image',a.splashWallpaper?`url("${a.splashWallpaper}")`:'none');root.dataset.wallpaper=String(Boolean(a.wallpaper));document.querySelector('meta[name=theme-color]').content=state.theme==='dark'?'#0c0d11':'#eceef3';}
@@ -96,7 +114,7 @@ function render(){
  if(sidebarDialog.open){const scroll=sidebarDialog.querySelector('.sidebar-conversations')?.scrollTop||0;sidebarDialog.innerHTML=sidebar(state,page);sidebarDialog.querySelector('.sidebar-conversations').scrollTop=scroll;}
  for(const id of opened){const d=document.getElementById(id);if(d)d.open=true;}
  const messages=document.querySelector('#messages');if(messages)messages.scrollTop=messages.scrollHeight;
- const input=app.querySelector('[name=message]');if(input){input.value=composeDraft;input.setSelectionRange(selection.start,selection.end);resizeComposer();syncComposerAction(input);}updateViewport();syncTray();chatMedia.sync();ledgerApp.sync();forumApp.sync();diaryApp.sync();takeawayApp.sync();shoppingApp.sync();phoneApp.sync();
+ const input=app.querySelector('[name=message]');if(input){input.value=composeDraft;input.setSelectionRange(selection.start,selection.end);syncComposerAction(input);}resizeComposer();updateViewport();syncTray();chatMedia.sync();ledgerApp.sync();forumApp.sync();diaryApp.sync();takeawayApp.sync();shoppingApp.sync();phoneApp.sync();
 }
 // Keep the wallpaper, dock and scroll container mounted during desktop updates.
 function renderHome(){
@@ -119,7 +137,7 @@ function renderHome(){
 }
 function goto(next){
  if(next==='app-memory')next='memory';
- if(next==='chat'&&composerSession!==state.active){composeDraft='';chatUI.attachments=[];chatUI.replyTo=null;}
+ if(next==='chat'&&composerSession!==state.active){composeDraft='';chatUI.attachments=[];chatUI.replyTo=null;chatUI.voiceMode=false;}
  composerSession=state.active;
  homeEditor.exit();
  if(next==='app-diary'&&page!=='app-diary')diaryApp.openHome();
@@ -152,6 +170,7 @@ function handleAction(e){
  const action=target.dataset.action;
  if(action==='generation-stop'){generation.stop(state.active);return;}
  if(action==='generation-retry'){void generation.retry(state.active);return;}
+ if(action==='voice-reply'){if(!chatUI.voiceRecording&&!chatUI.voiceBusy&&!chatUI.generation?.hasUnsaved)void generation.generate(state.active);return;}
  if(action==='generation-copy'){const text=generation.pendingText(state.active);if(text&&navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>notify('回复已复制。')).catch(()=>notify('复制失败，请先尝试重试保存。'));return;}
  if(action==='open-app'){if(findApp(target.dataset.app))goto(target.dataset.app);return;}
  if(action==='show-reasoning'){const scroll=app.querySelector('#messages').scrollTop;rememberSelection();chatUI.messageId=target.dataset.id;chatUI.tray='reasoning';render();app.querySelector('#messages').scrollTop=scroll;return;}
@@ -215,14 +234,13 @@ app.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target,data=Object.fromEntries(new FormData(form));
  if(form.id==='compose'){
   if(generation.busy(state.active)||chatUI.generation?.hasUnsaved||chatUI.voiceBusy||chatUI.voiceRecording)return;
-  if(!data.message.trim()&&!chatUI.attachments.length){
+  const value=data.message||'';
+  if(!value.trim()&&!chatUI.attachments.length){
    if(e.submitter?.dataset.mode==='reply')void generation.generate(state.active);
    return;
   }
-  const session=state.sessions.find(s=>s.id===state.active),title=session.title;
-  if(!addDraftMessage(state,data.message,chatUI.attachments,chatUI.replyTo))return;
-  if(!persist()){session.messages.pop();session.title=title;return;}
-  composeDraft='';selection={start:0,end:0};chatUI.attachments=[];chatUI.replyTo=null;chatUI.tray='';
+  if(!saveChatMessage(value,chatUI.attachments))return;
+  composeDraft='';selection={start:0,end:0};chatUI.attachments=[];
   render();
   app.querySelector('[name=message]')?.focus();
  }
@@ -284,13 +302,20 @@ function syncComposerAction(input){
  submit.setAttribute('aria-label',reply?'让对方回复':'发送消息');
  submit.disabled=(!hasDraft&&!canReply)||Boolean(chatUI.voiceBusy||chatUI.voiceRecording||chatUI.generation?.busy||chatUI.generation?.hasUnsaved);
 }
-function resizeComposer(){const input=app.querySelector('[name=message]');if(!input)return;input.style.height='auto';const style=getComputedStyle(input),max=parseFloat(style.lineHeight)*6+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom);input.style.height=`${Math.min(input.scrollHeight,max)}px`;input.style.overflowY=input.scrollHeight>max?'auto':'hidden';const footer=app.querySelector('.composer-wrap');if(footer)app.querySelector('.chat-view').style.setProperty('--composer-height',`${footer.getBoundingClientRect().height}px`);}
+function resizeComposer(){
+ const input=app.querySelector('[name=message]');
+ if(input){
+  input.style.height='auto';const style=getComputedStyle(input),max=parseFloat(style.lineHeight)*6+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom);
+  input.style.height=`${Math.min(input.scrollHeight,max)}px`;input.style.overflowY=input.scrollHeight>max?'auto':'hidden';
+ }
+ const footer=app.querySelector('.composer-wrap');if(footer)app.querySelector('.chat-view').style.setProperty('--composer-height',`${footer.getBoundingClientRect().height}px`);
+}
 function updateViewport(){const shell=app.querySelector('.immersive');if(!shell)return;const vv=window.visualViewport;shell.style.height=`${vv?vv.height:window.innerHeight}px`;shell.style.top=`${vv?vv.offsetTop:0}px`;}
 window.visualViewport?.addEventListener('resize',updateViewport);window.visualViewport?.addEventListener('scroll',updateViewport);window.addEventListener('resize',()=>{updateViewport();resizeComposer();});
 app.addEventListener('focusout',e=>{if(e.target.name==='message')rememberSelection();});
 app.addEventListener('keyup',e=>{if(e.target.name==='message')rememberSelection();});
 app.addEventListener('click',e=>{if(e.target.name==='message')rememberSelection();});
-app.addEventListener('keydown',e=>{if(e.key==='Escape'&&chatUI.tray){e.preventDefault();closeTray();}else if(e.key==='Escape'&&chatUI.replyTo){chatUI.replyTo=null;render();app.querySelector('[name=message]')?.focus({preventScroll:true});}});
+app.addEventListener('keydown',e=>{if(e.defaultPrevented||e.key!=='Escape')return;if(chatUI.tray){e.preventDefault();closeTray();}else if(chatUI.replyTo){chatUI.replyTo=null;render();app.querySelector('[name=message]')?.focus({preventScroll:true});}});
 const closeExpression=async()=>{if(!expressionDialog.open||expressionClosing)return;expressionClosing=true;const revision=expressionRevision;await animateDrawerClose(expressionDialog);if(revision!==expressionRevision)return;expressionDialog.close();expressionClosing=false;};
 bindDrawerDismiss(expressionDialog,{panel:()=>expressionDialog.open&&!expressionClosing?expressionDialog:null,close:closeExpression,backdrop:true});
 expressionDialog.addEventListener('cancel',e=>{e.preventDefault();void closeExpression();});

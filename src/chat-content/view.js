@@ -38,6 +38,12 @@ function waveMarkup(heights){
  return `<span class="voice-wave" aria-hidden="true">${bars}<span class="voice-wave-fill">${bars}</span></span>`;
 }
 const liveWave=[6,12,18,10,16,8,14,7,11,15,9,13];
+export function voiceComposer(canReply){
+ return `<div class="compose-row voice-compose-row"><button type="button" data-voice-action="mode" aria-label="切回键盘">${icon('keyboard')}</button><button type="button" class="voice-hold" data-voice-action="hold">按住说话</button>${canReply?`<button type="button" class="voice-reply" data-action="voice-reply" aria-label="让对方回复">${icon('paw-print')}</button>`:''}</div>`;
+}
+export function voiceCaptureLayer(){
+ return `<div class="voice-capture" data-voice-target="send" hidden><div class="voice-capture-status" role="status"><span class="voice-capture-wave" aria-hidden="true">${liveWave.map(h=>`<i style="--h:${h}px"></i>`).join('')}</span><span data-voice-status></span></div><div class="voice-capture-choices" aria-hidden="true"><span data-voice-zone="cancel">${icon('close')}取消</span><span data-voice-zone="text">${icon('note-case-sensitive')}转文字</span></div></div>`;
+}
 function formatTransferAmount(raw){
  const value=String(raw??'').trim(),cleaned=value.replace(/[¥￥,\s]/g,'');
  if(/^\d+(\.\d+)?$/.test(cleaned))return `¥${Number(cleaned).toFixed(2)}`;
