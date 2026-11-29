@@ -48,7 +48,7 @@ test('new metadata handles malformed backups safely and preserves legacy chat an
 });
 test('thinking controls appear on assistant messages and handle missing records and real durations',()=>{
  const s=createState();s.sessions[0].messages=[{id:'user',role:'user',text:'你好',time:0,attachments:[]},{id:'no',role:'assistant',text:'正文',time:1,attachments:[]}];
- assert.equal((chat(s).match(/data-action="show-reasoning"[^>]*>MISS YOU<\/button>/g)||[]).length,1);
+ assert.equal((chat(s).match(/data-action="show-reasoning"[^>]*><span class="reasoning-text" lang="en">MISS YOU<\/span><\/button>/g)||[]).length,1);
  const empty=chat(s,{tray:'reasoning',messageId:'no'});assert.match(empty,/没有可查看的思考记录/);assert.doesNotMatch(empty,/data-action="copy-reasoning"/);
  s.sessions[0].messages.shift();
  s.sessions[0].messages[0].reasoningSummary='<script>摘要</script>\n\n第二段';s.sessions[0].messages[0].reasoningDurationMs=1250;
@@ -59,7 +59,7 @@ test('thinking controls appear on assistant messages and handle missing records 
 test('the pending reasoning indicator and stop action stay in the message list',()=>{
  const s=createState(),html=chat(s,{generation:{busy:true}});
  const [messages,composer]=html.split('<footer class="composer-wrap">');
- assert.match(messages,/id="messages".*reasoning-pending.*MISS YOU.*data-action="generation-stop"/s);
+ assert.match(messages,/id="messages".*reasoning-pending.*class="reasoning-text"[^>]*>MISS YOU.*data-action="generation-stop"[^>]*>停止<\/button>/s);
  assert.doesNotMatch(messages.split('id="messages"')[0],/正在等待回复/);
  assert.doesNotMatch(composer,/chat-generation-note|reasoning-pending|generation-stop/);
  assert.doesNotMatch(chat(s),/reasoning-pending/);

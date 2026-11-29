@@ -6,16 +6,19 @@ import {formatVoiceTime,messageExcerpt} from './model.js';
 import {renderReplyContent} from './reply.js';
 import {transferStatus} from './transfers.js';
 
+function reasoningLabel(waiting=false){
+ return `<span class="reasoning-text" lang="en"${waiting?' aria-hidden="true"':''}>MISS YOU${waiting?'<span class="reasoning-dots">...</span>':''}</span>`;
+}
 function reasoningActivity(){
- return '<span class="reasoning-trigger" role="status"><span class="sr-only">正在等待回复</span><span class="reasoning-wait-label" aria-hidden="true">MISS YOU<span class="reasoning-dots">...</span></span></span>';
+ return `<span class="reasoning-trigger" role="status"><span class="sr-only">正在等待回复</span>${reasoningLabel(true)}</span>`;
 }
 export function reasoningPending(){
- return `<div class="reasoning-pending">${reasoningActivity()}<button type="button" class="reasoning-stop" data-action="generation-stop" aria-label="停止生成" title="停止生成"></button></div>`;
+ return `<div class="message assistant reasoning-pending">${reasoningActivity()}<button type="button" class="reasoning-stop" data-action="generation-stop" aria-label="停止生成">停止</button></div>`;
 }
 export function reasoningTrigger(message){
  if(message.role!=='assistant')return '';
  if(message.reasoningStatus==='thinking')return reasoningActivity();
- return `<button type="button" class="reasoning-trigger" data-action="show-reasoning" data-id="${escape(message.id)}" aria-label="查看思考详情" aria-haspopup="dialog">MISS YOU</button>`;
+ return `<button type="button" class="reasoning-trigger" data-action="show-reasoning" data-id="${escape(message.id)}" aria-label="查看思考详情" aria-haspopup="dialog">${reasoningLabel()}</button>`;
 }
 export function reasoningSheet(message){
  const content=message?.reasoningSummary?.trim()||message?.reasoningText?.trim()||'';

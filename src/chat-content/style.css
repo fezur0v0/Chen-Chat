@@ -1,13 +1,11 @@
 /* Quiet message details: fine type, generous breathing room and neutral glass. */
 .message{gap:0;margin:22px 0}
 .reasoning-trigger{display:inline-flex;align-items:center;min-height:44px;margin:0 0 3px;padding:0 4px;white-space:nowrap;font:italic 15px/1.5 var(--font-en);letter-spacing:.07em;color:var(--ink)}
-.reasoning-pending{display:flex;align-items:center;gap:4px;margin:22px 0}
-.reasoning-pending .reasoning-trigger{margin:0}
-.reasoning-wait-label{display:inline-flex;align-items:baseline}
-.reasoning-dots{display:inline-block;width:3ch;margin-inline-start:2px;font:12px/1.5 monospace;letter-spacing:0;clip-path:inset(0);animation:reasoning-dots 1.5s step-end infinite}
+.message.reasoning-pending{flex-direction:row;justify-content:space-between}
+.reasoning-text{position:relative;display:inline-flex;align-items:baseline}
+.reasoning-dots{position:absolute;inset-inline-start:100%;inset-block-end:0;width:3ch;margin-inline-start:2px;font:12px/1.5 monospace;letter-spacing:0;clip-path:inset(0);animation:reasoning-dots 1.5s step-end infinite}
 @keyframes reasoning-dots{0%{clip-path:inset(0 100% 0 0)}25%{clip-path:inset(0 66.667% 0 0)}50%{clip-path:inset(0 33.333% 0 0)}75%{clip-path:inset(0)}}
-.reasoning-stop{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--muted)}
-.reasoning-stop::before{content:'';width:9px;height:9px;border:1px solid currentColor;border-radius:2px}
+.reasoning-stop{min-width:44px;min-height:44px;padding:0 4px;font-size:12px;color:var(--muted)}
 @keyframes thought-breathe{50%{opacity:.4}}
 .chat-view>.reasoning-tray.bottom-sheet{max-height:min(680px,82dvh,var(--drawer-safe-height))}
 .reasoning-intro{display:flex;align-items:baseline;gap:14px;padding:8px 7px 6px}
