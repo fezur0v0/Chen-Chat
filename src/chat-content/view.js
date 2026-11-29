@@ -5,10 +5,18 @@ import {drawerHeader} from '../drawer.js';
 import {formatVoiceTime,messageExcerpt} from './model.js';
 import {renderReplyContent} from './reply.js';
 import {transferStatus} from './transfers.js';
+
+function reasoningActivity(){
+ return '<span class="reasoning-trigger is-thinking" role="status"><span class="sr-only">正在等待回复</span><span class="reasoning-wait-label" aria-hidden="true">MISS YOU<span class="reasoning-dots">...</span></span></span>';
+}
+export function reasoningPending(){
+ return `<div class="reasoning-pending">${reasoningActivity()}<button type="button" class="reasoning-stop" data-action="generation-stop" aria-label="停止生成" title="停止生成"></button></div>`;
+}
 export function reasoningTrigger(message){
  if(message.role!=='assistant')return '';
- const thinking=message.reasoningStatus==='thinking',duration=Number.isFinite(message.reasoningDurationMs)?`${Math.round(message.reasoningDurationMs/100)/10}s`:'';
- return `<button type="button" class="reasoning-trigger ${thinking?'is-thinking':''}" data-action="show-reasoning" data-id="${escape(message.id)}" ${thinking&&!reasoningBody(message)?'disabled':''} aria-label="${thinking?'正在思考':'查看思考详情'}">${icon('memory')}<span>${thinking?'正在思考':'思考详情'}</span>${!thinking&&duration?`<time>${duration}</time>`:''}${!thinking||reasoningBody(message)?icon('chevron'):''}</button>`;
+ if(message.reasoningStatus==='thinking')return reasoningActivity();
+ const duration=Number.isFinite(message.reasoningDurationMs)?`${Math.round(message.reasoningDurationMs/100)/10}s`:'';
+ return `<button type="button" class="reasoning-trigger" data-action="show-reasoning" data-id="${escape(message.id)}" aria-label="查看思考详情" aria-haspopup="dialog">${icon('memory')}<span>思考详情</span>${duration?`<time>${duration}</time>`:''}${icon('chevron')}</button>`;
 }
 export const reasoningBody=message=>message?.reasoningSummary?.trim()||message?.reasoningText?.trim()||'';
 export function reasoningSheet(message){

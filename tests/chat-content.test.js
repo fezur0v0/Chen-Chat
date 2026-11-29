@@ -53,7 +53,15 @@ test('thinking controls appear on assistant messages and handle missing records 
  s.sessions[0].messages.shift();
  s.sessions[0].messages[0].reasoningSummary='<script>摘要</script>\n\n第二段';s.sessions[0].messages[0].reasoningDurationMs=1250;
  const n=normalizeState(s),html=chat(n,{tray:'reasoning',messageId:'no'});assert(html.includes('1.3s'));assert(html.includes('&lt;script&gt;摘要'));assert(!html.includes('<script>'));assert(html.includes('<p>第二段</p>'));
- s.sessions[0].messages[0].reasoningSummary='';s.sessions[0].messages[0].reasoningStatus='thinking';assert(chat(s).includes('正在思考'));assert(!chat(s).includes('<time>'));
+ s.sessions[0].messages[0].reasoningSummary='';s.sessions[0].messages[0].reasoningStatus='thinking';assert(chat(s).includes('MISS YOU'));assert(!chat(s).includes('<time>'));
+});
+test('the pending reasoning indicator and stop action stay in the message list',()=>{
+ const s=createState(),html=chat(s,{generation:{busy:true}});
+ const [messages,composer]=html.split('<footer class="composer-wrap">');
+ assert.match(messages,/id="messages".*reasoning-pending.*MISS YOU.*data-action="generation-stop"/s);
+ assert.doesNotMatch(messages.split('id="messages"')[0],/正在等待回复/);
+ assert.doesNotMatch(composer,/chat-generation-note|reasoning-pending|generation-stop/);
+ assert.doesNotMatch(chat(s),/reasoning-pending/);
 });
 test('voice waveforms derive from real channel samples, including silence and stereo peaks',()=>{
  const buffer={numberOfChannels:2,length:8,getChannelData:i=>i?new Float32Array([0,.5,0,0,0,0,1,0]):new Float32Array(8)};

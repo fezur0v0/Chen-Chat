@@ -1,8 +1,14 @@
 /* Quiet message details: fine type, generous breathing room and neutral glass. */
 .message{gap:0;margin:22px 0}
-.message .reasoning-trigger{display:flex;align-items:center;gap:7px;min-height:44px;margin:0 0 3px;padding:5px 4px;border:0;border-radius:12px;background:none;box-shadow:none;font-size:12px;line-height:1.5;color:var(--muted)}
-.message .reasoning-trigger>svg{width:16px;height:16px}.message .reasoning-trigger>svg:last-child{width:12px;height:12px}.reasoning-trigger time{margin-left:3px;font-size:11px;font-variant-numeric:tabular-nums;opacity:.85}
-.message .reasoning-trigger:disabled{opacity:1;cursor:default}.reasoning-trigger.is-thinking>svg:first-child{animation:thought-breathe 1.5s ease-in-out infinite}
+.reasoning-trigger{display:inline-flex;align-items:center;gap:7px;min-height:44px;min-width:110px;margin:0 0 3px;padding:0 10px;border:1px solid var(--hairline);border-radius:14px;background:rgb(var(--glass-tint) / .18);box-shadow:inset 0 1px rgb(var(--glass-tint) / .3);font-size:12px;line-height:1.5;color:var(--ink)}
+.reasoning-trigger>svg{width:15px;height:15px;flex-shrink:0}.reasoning-trigger>svg:last-child{width:12px;height:12px;margin-left:auto;color:var(--muted)}.reasoning-trigger time{font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.reasoning-pending{display:flex;align-items:center;gap:4px;margin:22px 0}
+.reasoning-pending .reasoning-trigger{margin:0}
+.reasoning-wait-label{display:inline-flex;align-items:baseline;white-space:nowrap;font:italic 15px/1.5 var(--font-en);letter-spacing:.07em}
+.reasoning-dots{display:inline-block;width:3ch;margin-inline-start:2px;font:12px/1.5 monospace;letter-spacing:0;clip-path:inset(0);animation:reasoning-dots 1.5s step-end infinite}
+@keyframes reasoning-dots{0%{clip-path:inset(0 100% 0 0)}25%{clip-path:inset(0 66.667% 0 0)}50%{clip-path:inset(0 33.333% 0 0)}75%{clip-path:inset(0)}}
+.reasoning-stop{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--muted)}
+.reasoning-stop::before{content:'';width:9px;height:9px;border:1px solid currentColor;border-radius:2px}
 @keyframes thought-breathe{50%{opacity:.4}}
 .chat-view>.reasoning-tray.bottom-sheet{max-height:min(680px,82dvh,var(--drawer-safe-height))}
 .reasoning-intro{display:flex;align-items:center;gap:13px;padding:10px 5px 22px;border-bottom:1px solid var(--hairline)}
@@ -211,7 +217,7 @@
 .chat-tray .attachment-options{grid-template-columns:repeat(3,minmax(0,1fr));margin-inline:0;gap:8px}
 .chat-tray .attachment-options button{min-height:84px;padding:12px 4px;font-size:12px}
 @media(max-height:550px){.chat-view>.reasoning-tray.bottom-sheet{max-height:var(--drawer-safe-height)}.reasoning-intro{padding-bottom:12px}.reasoning-tray .reasoning-content{padding-block:12px}}
-@media(prefers-reduced-motion:reduce){.reasoning-trigger.is-thinking>svg:first-child,.voice-message.is-loading .voice-play,.voice-play::before{animation:none}.message.is-reference-target .bubble,.voice-play::before{transition:none}}
+@media(prefers-reduced-motion:reduce){.reasoning-dots,.voice-message.is-loading .voice-play,.voice-play::before{animation:none}.message.is-reference-target .bubble,.voice-play::before{transition:none}}
 @supports not (backdrop-filter:blur(1px)){
   .voice-message{background:var(--solid)}
   .message.user .voice-message{background:var(--bubble-user-fill)}
