@@ -53,7 +53,7 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
    content=field('开始日期','since',h.since,'','date')+`<div class="home-avatar-editor">${[['user','userAvatar','你的头像'],['ai','aiAvatar','AI 头像']].map(([who,key,label])=>`<div><div data-avatar-preview="${key}">${avatar(draft,who)}</div><label class="upload-label">${label}<input type="file" data-home-avatar="${key}" accept="image/jpeg,image/png,image/webp"></label><button type="button" data-reset-avatar="${key}" class="text-button">恢复默认</button></div>`).join('')}</div>`+field('你的名字','userName',h.userName)+field('AI 名字','aiName',draft.persona.name)+field('你的气泡','userBubble',h.userBubble||'喵……')+field('AI 的气泡','aiBubble',h.aiBubble||'我在。')+`<p class="hint">开始当天为第 1 天。头像与名字也会同步用于对话。</p>`;
   }else{
    content=kind==='note'?'':field('组件标题','widgetTitle',h.widgetTitles?.[kind]||widgetLabels[kind]);
-   if(kind==='note')content+=`<section class="home-note-editor"><h2 id="home-note-title" class="home-note-title" lang="en">Notice</h2><textarea name="note" aria-labelledby="home-note-title" maxlength="500" rows="4">${escape(h.note)}</textarea></section>`;
+   if(kind==='note')content+=`<h2 id="home-note-title" class="home-note-title" lang="en">Notice</h2><div class="home-note-editor"><textarea name="note" aria-labelledby="home-note-title" maxlength="500" rows="4">${escape(h.note)}</textarea></div>`;
    if(kind==='date')content+=`<label class="home-check"><input name="showWeekday" type="checkbox" ${h.showWeekday!==false?'checked':''}>显示星期</label>`;
    if(kind==='mood'){const options=[{value:'',label:'还没想好'},...diaryMoods(draft).map(m=>({value:m.name,label:m.name}))];content+=`<label class="field"><span>此刻的心情</span><select name="mood">${options.map(m=>`<option value="${escape(m.value)}" ${h.mood===m.value?'selected':''}>${escape(m.label)}</option>`).join('')}</select></label>`;}
    if(kind==='memory')content+=`<label class="field"><span>主页展示的记忆</span><select name="memoryId"><option value="">自动显示最新记忆</option>${draft.memories.filter(m=>!isExpired(m)).map(m=>`<option value="${escape(m.id)}" ${h.memoryId===m.id?'selected':''}>${escape(m.title)}</option>`).join('')}</select></label>`;
@@ -107,7 +107,7 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
   closeMenu();
   const animate=motion()&&!ui.editing;
   if(animate){
-   const animations=fadePage(page,null,.7,{duration:175,easing:'ease-in',fill:'forwards'});
+   const animations=fadePage(page,null,.7,{duration:70,easing:'ease-in',fill:'forwards'});
    const pending={next,animations};
    pageTurn=pending;
    await Promise.allSettled(animations.map(animation=>animation.finished));
@@ -118,7 +118,7 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
   ui.page=next;
   refresh();
   app.querySelector('.home-page').scrollTop=0;
-  if(animate&&motion())fadePage(page,.7,1,{duration:325,easing:'ease-out'});
+  if(animate&&motion())fadePage(page,.7,1,{duration:130,easing:'ease-out'});
  }
  function clearEdge(){clearTimeout(edgeTimer);edgeTimer=null;edgePage=null;}
  function finishDrag(save){if(!drag)return;clearEdge();drag.ghost.remove();const pages=ui.dragPages,kind=drag.type;drag=null;ui.dragPages=null;if(save)commit(s=>{s.home.pages=pages;s.home.widgets.sort((a,b)=>pages.flat().indexOf(a.type)-pages.flat().indexOf(b.type));});ui.page=Math.max(0,getState().home.pages.findIndex(list=>list.includes(kind)));refresh();ignoreClickUntil=Date.now()+200;}
