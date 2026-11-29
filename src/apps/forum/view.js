@@ -79,7 +79,7 @@ function settings(data,ui) {
   const body = `<p class="forum-hint">${overridden ? '这个区单独记着。改上面的默认，不会覆盖这里。' : '现在和论坛默认一样。改任何一项，就只记住这个区。'}</p>${worldList(data,id)}${overridden ? `<button type="button" class="forum-text" data-forum-action="follow-default" data-id="${id}">改回和论坛一样</button>` : ''}`;
   return disclosure('wb-' + id,BOARDS[id].name,overridden ? '只记这个区' : '和论坛默认一样',body,!!ui.open['wb-' + id]);
  }).join('');
- return `${disclosure('forumNote','论坛总说明',(note || FALLBACK.forum).replace(/\s+/g,' '),noteEditor(data,'forum','写这个论坛是什么样的社区、大家用什么口气说话。不用写输出格式。','论坛总说明'),!!ui.open.forumNote)}${disclosure('boardNotes','板块说明','四个区各自给 AI 的话',boardNotes,!!ui.open.boardNotes)}${disclosure('forumWorld','默认世界书','已选 ' + selectedCount(data.worldbookOn) + ' 项','<p class="forum-hint">新开的区会先跟着这里。已经单独改过的区不动。这些是余谈自己的示例，不读取世界书 App。</p>' + worldList(data,'forum'),!!ui.open.forumWorld)}<p class="forum-mood">各区的世界书</p>${perBoard}<button type="button" class="forum-reset" data-forum-action="ask-reset"><span>重置余谈</span><small>会先问你一次。只清余谈自己的帖子、说明、勾选和图片。</small></button>`;
+ return `${disclosure('forumNote','论坛总说明',(note || FALLBACK.forum).replace(/\s+/g,' '),noteEditor(data,'forum','写这个论坛是什么样的社区、大家用什么口气说话。不用写输出格式。','论坛总说明'),!!ui.open.forumNote)}${disclosure('boardNotes','板块说明','四个区各自给 AI 的话',boardNotes,!!ui.open.boardNotes)}${disclosure('forumWorld','默认世界书','已选 ' + selectedCount(data.worldbookOn) + ' 项','<p class="forum-hint">新开的区会先跟着这里。已经单独改过的区不动。这些是论坛自己的示例，不读取世界书 App。</p>' + worldList(data,'forum'),!!ui.open.forumWorld)}<p class="forum-mood">各区的世界书</p>${perBoard}<button type="button" class="forum-reset" data-forum-action="ask-reset"><span>重置论坛</span><small>会先问你一次。只清论坛自己的帖子、说明、勾选和图片。</small></button>`;
 }
 export function forumBody(data,ui) {
  if(ui.name === 'boards') return boards(data);
@@ -93,19 +93,18 @@ export function forumBody(data,ui) {
 export function forumTitle(data,ui) {
  if(ui.name === 'boards') return '分区';
  if(ui.name === 'board') return BOARDS[ui.board].name;
- if(ui.name === 'post') return BOARDS[data.posts.find(item => item.id === ui.id)?.board]?.name || '余谈';
+ if(ui.name === 'post') return BOARDS[data.posts.find(item => item.id === ui.id)?.board]?.name || '论坛';
  if(ui.name === 'write') return '写一条';
  if(ui.name === 'me') return '我的';
  if(ui.name === 'settings') return '设置';
- return '余谈';
+ return '论坛';
 }
 export function forumDock(active) {
- const left = TABS.slice(0,2).map(([id,label,icon]) => `<button type="button" class="forum-tab" data-forum-action="tab" data-id="${id}"${id === active ? ' aria-current="page"' : ''}>${forumIcon(icon,22)}<span>${label}</span></button>`).join('');
- const right = TABS.slice(2).map(([id,label,icon]) => `<button type="button" class="forum-tab" data-forum-action="tab" data-id="${id}"${id === active ? ' aria-current="page"' : ''}>${forumIcon(icon,22)}<span>${label}</span></button>`).join('');
- return `${left}<button type="button" class="forum-plus" data-forum-action="compose" aria-label="发帖"><span class="forum-plus-ring">${forumIcon('plus',22)}</span></button>${right}`;
+ const tab = ([id,label,icon]) => `<button type="button" class="forum-tab" data-forum-action="tab" data-id="${id}" aria-label="${label}"${id === active ? ' aria-current="page"' : ''}>${forumIcon(icon,22)}</button>`;
+ return `${TABS.slice(0,2).map(tab).join('')}<button type="button" class="forum-plus" data-forum-action="compose" aria-label="发帖"><span class="forum-plus-ring">${forumIcon('plus',22)}</span></button>${TABS.slice(2).map(tab).join('')}`;
 }
 export function forumDialog() {
- return `<h2>重置余谈？</h2><p>会回到最初的帖子、说明和勾选。你发过的帖、回复和本地图片会一起清掉。</p><p class="forum-hint">只动余谈自己的内容和图片，不碰到聊天和其他 App。</p><div class="forum-dialog-actions"><button type="button" data-forum-action="cancel-reset">再想想</button><button type="button" class="is-danger" data-forum-action="confirm-reset">确认重置</button></div>`;
+ return `<h2>重置论坛？</h2><p>会回到最初的帖子、说明和勾选。你发过的帖、回复和本地图片会一起清掉。</p><p class="forum-hint">只动论坛自己的内容和图片，不碰到聊天和其他 App。</p><div class="forum-dialog-actions"><button type="button" data-forum-action="cancel-reset">再想想</button><button type="button" class="is-danger" data-forum-action="confirm-reset">确认重置</button></div>`;
 }
 export function forumMood(data,ui) {
  const board = ui.name === 'board' ? ui.board : ui.name === 'post' ? data.posts.find(item => item.id === ui.id)?.board : '';

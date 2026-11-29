@@ -10,7 +10,7 @@ export const APPS = [
  {id:'app-phone',name:'查手机',icon:'phone',subtitle:'角色的虚构手机桌面'},
  {id:'app-shopping',name:'购物',icon:'shopping',subtitle:'尘选'},
  {id:'app-takeaway',name:'外卖',icon:'takeaway',subtitle:'选一家店，点一顿喜欢的。'},
- {id:'app-forum',name:'余谈',icon:'forum',subtitle:'晴港的人，随口说一句。'},
+ {id:'app-forum',name:'论坛',icon:'forum',subtitle:'晴港的人，随口说一句。'},
  {id:'app-memory',desktop:false,name:'记忆',icon:'memory',subtitle:'把珍贵的日常，慢慢留下。'},
  {id:'app-appearance',desktop:false,name:'外观',icon:'appearance',subtitle:'让这个小世界，更像你。'}
 ];

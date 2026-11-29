@@ -17,7 +17,7 @@ function dataUrlToBlob(dataUrl) {
 export function createForumApp({app,getState,persist,notify,compressImage}) {
  const root = document.createElement('div');
  root.className = 'forum-surface';
- root.innerHTML = '<header class="desktop-app-header app-topbar"></header><div class="forum-scroll"></div><nav class="forum-dock" aria-label="余谈"></nav><dialog class="forum-dialog"></dialog>';
+ root.innerHTML = '<header class="desktop-app-header app-topbar"></header><div class="forum-scroll"></div><nav class="forum-dock" aria-label="论坛"></nav><dialog class="forum-dialog"></dialog>';
  const header = root.querySelector('header'), scroller = root.querySelector('.forum-scroll');
  const dock = root.querySelector('.forum-dock'), dialog = root.querySelector('dialog');
  const urls = new Map();

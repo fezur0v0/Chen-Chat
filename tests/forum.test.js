@@ -6,9 +6,9 @@ import { launcherIcon } from '../src/launcher-icons.js';
 import { appIcon } from '../src/apps/icons.js';
 import { effectiveWorldbook, makeExcerpt, normalizeForum, seedForum } from '../src/apps/forum/model.js';
 
-test('余谈 keeps its own glass planet tile and leaves the chat bubble on the dock',() => {
+test('论坛 keeps its own glass planet tile and leaves the chat bubble on the dock',() => {
  const app = findApp('app-forum');
- assert.equal(app.name,'余谈');
+ assert.equal(app.name,'论坛');
  assert.equal(app.icon,'forum');
  assert.equal(findApp('app-ledger').id,'app-ledger');
  assert.equal(findApp('app-takeaway').id,'app-takeaway');
