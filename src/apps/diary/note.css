@@ -43,10 +43,10 @@
 .diary-app[data-diary-owner=partner]{--diary-paper:#edf4fc;--diary-wash:#edf4fc}
 :root[data-theme=dark] .diary-app[data-diary-owner=self]{--diary-paper:#30272d;--diary-wash:#30272d}
 :root[data-theme=dark] .diary-app[data-diary-owner=partner]{--diary-paper:#222c38;--diary-wash:#222c38}
-.page-content.desktop-app-page:has(.diary-app[data-diary-owner=self]:is([data-diary-screen=compose],[data-diary-screen=detail])){background:#fff7fa}
-.page-content.desktop-app-page:has(.diary-app[data-diary-owner=partner]:is([data-diary-screen=compose],[data-diary-screen=detail])){background:#edf4fc}
-:root[data-theme=dark] .page-content.desktop-app-page:has(.diary-app[data-diary-owner=self]:is([data-diary-screen=compose],[data-diary-screen=detail])){background:#30272d}
-:root[data-theme=dark] .page-content.desktop-app-page:has(.diary-app[data-diary-owner=partner]:is([data-diary-screen=compose],[data-diary-screen=detail])){background:#222c38}
+.shell:has(.diary-app[data-diary-owner=self]:is([data-diary-screen=compose],[data-diary-screen=detail])){--app-surface:#fff7fa}
+.shell:has(.diary-app[data-diary-owner=partner]:is([data-diary-screen=compose],[data-diary-screen=detail])){--app-surface:#edf4fc}
+:root[data-theme=dark] .shell:has(.diary-app[data-diary-owner=self]:is([data-diary-screen=compose],[data-diary-screen=detail])){--app-surface:#30272d}
+:root[data-theme=dark] .shell:has(.diary-app[data-diary-owner=partner]:is([data-diary-screen=compose],[data-diary-screen=detail])){--app-surface:#222c38}
 .diary-app:is([data-diary-screen=compose],[data-diary-screen=detail]){background-color:var(--diary-paper);background-image:url('../../../assets/frost-grain.svg');background-size:128px 128px;min-height:100%}
 .diary-app[data-diary-screen=compose] .diary-compose,.diary-app[data-diary-screen=detail] .diary-detail{background:transparent;border:0;box-shadow:none}
 .diary-app[data-diary-screen=compose]>.app-topbar,.diary-note-toolbar{background:transparent;border:0;box-shadow:none}

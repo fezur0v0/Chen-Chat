@@ -1,5 +1,6 @@
-.page-content.desktop-app-page:has(.gallery-app){padding-left:16px;padding-right:16px;background:#f4f5f6;scroll-padding-bottom:calc(180px + env(safe-area-inset-bottom))}
-:root[data-theme=dark] .page-content.desktop-app-page:has(.gallery-app){background:#1c1c1f}
+.shell:has(.gallery-app){--app-surface:#f4f5f6}
+.page-content.desktop-app-page:has(.gallery-app){padding-left:16px;padding-right:16px;scroll-padding-bottom:calc(180px + env(safe-area-inset-bottom))}
+:root[data-theme=dark] .shell:has(.gallery-app){--app-surface:#1c1c1f}
 .desktop-app.gallery-app{
  --gallery-ink:#2c3138;--gallery-muted:#7b838d;--gallery-card:#fff;--gallery-line:rgb(44 49 56 / .08);--gallery-accent:#8ecae6;--gallery-accent-ink:#16303a;--gallery-keyboard:0px;
  min-height:100%;padding-bottom:calc(180px + env(safe-area-inset-bottom) + var(--gallery-keyboard));color:var(--gallery-ink);font-family:var(--font-ui)

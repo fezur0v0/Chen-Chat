@@ -1,6 +1,7 @@
 .shell.immersive:has(.phone-app){max-height:100dvh}
-.page-content.desktop-app-page:has(.phone-app){padding:0!important;max-width:none;overflow:hidden;background:#eae9e8}
-:root[data-theme=dark] .page-content.desktop-app-page:has(.phone-app){background:#141414}
+.shell:has(.phone-app){--app-surface:#eae9e8}
+.page-content.desktop-app-page:has(.phone-app){padding:0!important;max-width:none;overflow:hidden}
+:root[data-theme=dark] .shell:has(.phone-app){--app-surface:#141414}
 .desktop-app.phone-app{height:100%;width:100%;max-width:500px;padding:0}
 .phone-surface{
  --phone-bg:#f3f2f0;--phone-card:#fdfcfb;--phone-ink:#242323;--phone-muted:#62605f;

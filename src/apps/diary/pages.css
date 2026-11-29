@@ -1,8 +1,8 @@
 /* Owner colours stay inside the diary; no global appearance values are written. */
 .diary-app[data-diary-owner=self]{--diary-tone:#a36a80;--diary-wash:#fcf3f6;--diary-paper:#fff7fa;--accent:#edc1d1;--tint:214 159 181;--accent-ink:#563e48}
 .diary-app[data-diary-owner=partner]{--diary-tone:#5b86a1;--diary-wash:#edf4f8;--diary-paper:#f9fcfe;--accent:#4e7692;--tint:91 134 161;--accent-ink:#fff}
-.page-content.desktop-app-page:has(.diary-app[data-diary-owner=self]:not([data-diary-screen=cover])){background:#fcf3f6}
-.page-content.desktop-app-page:has(.diary-app[data-diary-owner=partner]:not([data-diary-screen=cover])){background:#edf4f8}
+.shell:has(.diary-app[data-diary-owner=self]:not([data-diary-screen=cover])){--app-surface:#fcf3f6}
+.shell:has(.diary-app[data-diary-owner=partner]:not([data-diary-screen=cover])){--app-surface:#edf4f8}
 .diary-app:not([data-diary-screen=cover]) .diary-track i{box-shadow:0 0 0 4px var(--diary-wash)}
 .diary-app[data-diary-screen=entries] .diary-timeline-heading{color:var(--accent)}
 .diary-app[data-diary-owner=self][data-diary-screen=entries] .diary-timeline-heading{color:var(--diary-tone)}
@@ -32,8 +32,8 @@
 :root[data-theme=dark] .diary-app[data-diary-owner=self]{--diary-tone:#d6a7bc;--diary-wash:#2d242a;--diary-paper:#30272d;--accent:#875d70;--tint:192 143 166;--accent-ink:#fff}
 :root[data-theme=dark] .diary-app[data-diary-owner=partner]{--diary-tone:#9bbfd6;--diary-wash:#202830;--diary-paper:#28323a;--accent:#4b738f;--tint:128 169 194}
 :root[data-theme=dark] .diary-paper-owner,:root[data-theme=dark] .diary-app[data-diary-screen=entries] .diary-timeline-heading{color:var(--diary-tone)}
-:root[data-theme=dark] .page-content.desktop-app-page:has(.diary-app[data-diary-owner=self]:not([data-diary-screen=cover])){background:#2d242a}
-:root[data-theme=dark] .page-content.desktop-app-page:has(.diary-app[data-diary-owner=partner]:not([data-diary-screen=cover])){background:#202830}
+:root[data-theme=dark] .shell:has(.diary-app[data-diary-owner=self]:not([data-diary-screen=cover])){--app-surface:#2d242a}
+:root[data-theme=dark] .shell:has(.diary-app[data-diary-owner=partner]:not([data-diary-screen=cover])){--app-surface:#202830}
 :root[data-theme=dark] .diary-app:not([data-diary-screen=cover]) .diary-track i{box-shadow:0 0 0 4px var(--diary-wash)}
 :root[data-theme=dark] .diary-paper::before{background:repeating-linear-gradient(0deg,transparent 0 3px,rgb(255 255 255 / .008) 3px 4px)}
 @media(max-width:350px){.diary-paper{padding:24px 18px}.diary-paper-heading>h2{font-size:24px}.diary-compose .diary-editor-footer>button{padding-inline:14px}}

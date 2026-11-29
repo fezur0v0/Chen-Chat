@@ -204,12 +204,11 @@ html[data-theme=dark] .takeaway-surface.orders-list,html[data-theme=dark] .takea
 }
 @media(prefers-reduced-motion:reduce){.takeaway-surface *{transition:none!important;scroll-behavior:auto!important}}
 
-.shell.immersive:has(.takeaway-app){max-width:none;border-inline:0}
+.shell:has(.takeaway-app){--takeaway-background:#f8f6f4;--app-surface:var(--takeaway-background)}
+:root[data-theme=dark] .shell:has(.takeaway-app){--takeaway-background:#211f26}
 .page-content.desktop-app-page:has(.takeaway-app){
- --takeaway-background:#f8f6f4;
- max-width:none;background:var(--takeaway-background);padding:0!important;overflow:hidden;
+ max-width:none;padding:0!important;overflow:hidden;
 }
-:root[data-theme=dark] .page-content.desktop-app-page:has(.takeaway-app){--takeaway-background:#211f26}
 .desktop-app.takeaway-app{
  --takeaway-content-width:480px;
  height:100%;max-width:none;padding:0;

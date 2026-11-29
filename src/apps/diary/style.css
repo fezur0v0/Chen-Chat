@@ -1,7 +1,8 @@
 @import './cover/style.css';
 @import './pages.css';
-.page-content.desktop-app-page:has(.diary-app){padding-left:16px;padding-right:16px;background:#f7f4ef}
-:root[data-theme=dark] .page-content.desktop-app-page:has(.diary-app){background:#1c1c1f}
+.shell:has(.diary-app){--app-surface:#f7f4ef}
+.page-content.desktop-app-page:has(.diary-app){padding-left:16px;padding-right:16px}
+:root[data-theme=dark] .shell:has(.diary-app){--app-surface:#1c1c1f}
 .diary-app .diary-track i{box-shadow:0 0 0 4px #f7f4ef}
 :root[data-theme=dark] .diary-app .diary-track i{box-shadow:0 0 0 4px #1c1c1f}
 .diary-app{padding-bottom:84px;font-family:var(--font-ui)}
