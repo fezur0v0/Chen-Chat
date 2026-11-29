@@ -19,6 +19,7 @@ import { drawerHeader, animateDrawerClose, bindDrawerDismiss } from './drawer.js
 import { createMusicApp } from './apps/music/controller.js';
 import { createDiaryApp } from './apps/diary/controller.js';
 import { createLedgerApp } from './apps/ledger/controller.js';
+import { createForumApp } from './apps/forum/controller.js';
 import { acceptedHomeMood, diaryMoods } from './apps/diary/model.js';
 import { createPromptLibraries } from './apps/prompt-library/controller.js';
 import { createHomeEditor } from './home-editor.js';
@@ -44,6 +45,7 @@ const homeEditor=createHomeEditor({app,getState:()=>state,setState:value=>{state
 const galleryApp=createGalleryApp({app,getState:()=>state,setState:value=>{state=value;},persist,notify,compressImage,render:()=>render()});
 const diaryApp=createDiaryApp({app,getState:()=>state,setState:value=>{state=value;},persist,notify,compressImage});
 const ledgerApp=createLedgerApp({app,notify});
+const forumApp=createForumApp({app,getState:()=>state,persist,notify,compressImage});
 const phoneApp=createPhoneApp({app,getState:()=>state,persist});
 const shoppingApp=createShoppingApp({app,getState:()=>state,persist,notify});
 const takeawayApp=createTakeawayApp({app,getState:()=>state,persist,notify});
@@ -94,7 +96,7 @@ function render(){
  if(sidebarDialog.open){const scroll=sidebarDialog.querySelector('.sidebar-conversations')?.scrollTop||0;sidebarDialog.innerHTML=sidebar(state,page);sidebarDialog.querySelector('.sidebar-conversations').scrollTop=scroll;}
  for(const id of opened){const d=document.getElementById(id);if(d)d.open=true;}
  const messages=document.querySelector('#messages');if(messages)messages.scrollTop=messages.scrollHeight;
- const input=app.querySelector('[name=message]');if(input){input.value=composeDraft;input.setSelectionRange(selection.start,selection.end);resizeComposer();syncComposerAction(input);}updateViewport();syncTray();chatMedia.sync();ledgerApp.sync();diaryApp.sync();takeawayApp.sync();shoppingApp.sync();phoneApp.sync();
+ const input=app.querySelector('[name=message]');if(input){input.value=composeDraft;input.setSelectionRange(selection.start,selection.end);resizeComposer();syncComposerAction(input);}updateViewport();syncTray();chatMedia.sync();ledgerApp.sync();forumApp.sync();diaryApp.sync();takeawayApp.sync();shoppingApp.sync();phoneApp.sync();
 }
 // Keep the wallpaper, dock and scroll container mounted during desktop updates.
 function renderHome(){
@@ -123,6 +125,7 @@ function goto(next){
  if(next==='app-diary'&&page!=='app-diary')diaryApp.openHome();
  if(next==='app-gallery')galleryApp.openHome();
  if(next==='app-ledger'&&page!=='app-ledger')ledgerApp.openHome();
+ if(next==='app-forum'&&page!=='app-forum')forumApp.openHome();
  if(next==='app-phone'&&page!==next)phoneApp.openHome();
  if(next==='app-shopping'&&page!==next)shoppingApp.openHome();
  if(next==='app-takeaway'&&page!=='app-takeaway')takeawayApp.openHome();

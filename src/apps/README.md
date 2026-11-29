@@ -14,6 +14,7 @@
 | 查手机 | `phone/` | 角色手机的虚构聊天、动态与生活记录，桌面壁纸独立设置 |
 | 购物（尘选） | `shopping/` | 商品目录、购物车与订单在本模块维护，共用外卖的主题、底栏和安全区样式 |
 | 外卖 | `takeaway/` | `view.js`、`style.css`、`controller.js`、`model.js`、`icons.js` |
+| 余谈 | `forum/` | `view.js`、`style.css`、`controller.js`、`model.js`、`images.js`、`icons.js` |
 
 `view.js` 返回页面内容，`style.css` 保存这个 App 的外观。
 `index.js` 负责公共页头和返回主页；标准页头复用 `../ui.js` 的 `appPageHeader()`，记忆和系统设置全屏页也使用同一模板。`catalog.js` 管理名称、图标和稳定的入口 ID。外观标记 desktop:false，仅从底部第三个快捷入口打开，不在桌面或添加列表重复展示；旧布局中的 ID 仍兼容保留，外观数据和路由不变。
@@ -55,3 +56,5 @@ moom 的导航例外：页头左侧使用 `sidebarButton()`，没有返回箭头
 ## 外卖图标
 
 餐品分类、菜品缩略图和外卖内部操作使用 [Tabler Icons v3.35.0 Outline](https://github.com/tabler/tabler-icons/tree/v3.35.0/icons/outline)。SVG 路径存放在 `takeaway/icons.js`，新增同类图标时沿用这一版，通过 `takeawayIcon()` 或 `foodIllustration()` 渲染。底栏可以在 CSS 单独加粗描边，选中圆点和控件高亮读全局外观主题色。桌面的外卖入口使用 Nucleo Glass 的 `knife-spoon`。Tabler 的 MIT 许可见 [tabler-icons.txt](../../assets/licenses/tabler-icons.txt)。
+
+余谈的帖子、说明、昵称和世界书勾选保存在主状态的 `forum` 字段，随现有备份保存；图片只进 IndexedDB `chenxin.forum.images.v1`，不写入 JSON，也不上传。世界书勾选是论坛自己的示例条目，不读取 `worldbooks`。夜间颜色跟随全局 `data-theme`，设置里不再放只影响本 App 的开关。底栏和帖子操作用 `forum/icons.js` 的 Lucide 线标；桌面入口是 `launcher-icons.js` 里按 earth 参考新画的玻璃带环星球，沿用同一套渐变和瓦片；不是 Nucleo 原图，也不再用对话的 `chat` 气泡。

@@ -144,8 +144,9 @@ License: https://nucleoapp.com/license
 Open-source usage: https://nucleoapp.com/qa/include-icons-in-open-source-projects
 Official package: https://www.npmjs.com/package/nucleo-glass/v/1.4.1
 
-Geometry is unchanged. SVG IDs are namespaced per rendered instance; gradient
+Geometry of those Nucleo exports is unchanged. SVG IDs are namespaced per rendered instance; gradient
 colors use CSS custom properties to keep the glass artwork legible in dark mode.
+The ledger wallet and the 余谈 ringed planet are original tiles in the same glass treatment, not Nucleo artwork.
 No Nucleo runtime, account credentials or paid icon library is bundled.
 
 

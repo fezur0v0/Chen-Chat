@@ -23,7 +23,11 @@ msgs, hearts, gear, star-sparkle, knife-spoon (takeaway), cart (shopping), phone
 
 Adaptations: decorative SVG accessibility attributes; per-instance IDs for SVG
 filters/gradients/masks; gradient stop colors exposed as CSS custom properties
-for the application's light/dark appearance. Icon geometry is unchanged.
+for the application's light/dark appearance. Icon geometry of these Nucleo
+exports is unchanged.
+
+The ledger wallet and the 余谈 ringed planet are not Nucleo exports. They only
+reuse this glass layering, the gradient variables, and the launcher tile frame.
 
 Nucleo's standard license allows up to 100 icons in an open-source project,
 with this copyright notice included. These assets are not relicensed under
