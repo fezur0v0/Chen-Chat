@@ -11,7 +11,6 @@ import {voiceFile} from './chat-content/voice-files.js';
 import {createGalleryApp} from './apps/gallery/controller.js';
 import {createChatMedia} from './chat-content/controller.js';
 import {makeReply} from './chat-content/model.js';
-import {reasoningBody} from './chat-content/view.js';
 import {settleTransfer} from './chat-content/transfers.js';
 import {expressionCategories,saveKaomoji} from './expressions/model.js';
 import {categoryField} from './expressions/view.js';
@@ -158,13 +157,6 @@ function handleAction(e){
  if(action==='show-reasoning'){const scroll=app.querySelector('#messages').scrollTop;rememberSelection();chatUI.messageId=target.dataset.id;chatUI.tray='reasoning';render();app.querySelector('#messages').scrollTop=scroll;return;}
  if(action==='cancel-reply'){chatUI.replyTo=null;render();app.querySelector('[name=message]')?.focus({preventScroll:true});return;}
  if(action==='jump-reply'){const targetMessage=[...app.querySelectorAll('.bubble[data-message-id]')].find(el=>el.dataset.messageId===target.dataset.id);if(!targetMessage)return notify('原消息已不在当前对话中。');const article=targetMessage.closest('.message');targetMessage.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});targetMessage.focus({preventScroll:true});article.classList.add('is-reference-target');setTimeout(()=>article.classList.remove('is-reference-target'),1600);return;}
- if(action==='copy-reasoning'){
-  const message=state.sessions.find(s=>s.id===state.active)?.messages.find(m=>m.id===chatUI.messageId),content=reasoningBody(message);
-  if(!content)return;
-  if(!navigator.clipboard?.writeText)return notify('可以长按选择文字后复制。');
-  navigator.clipboard.writeText(content).then(()=>notify('思考内容已复制。')).catch(()=>notify('浏览器未允许复制，可以长按选择文字。'));
-  return;
- }
  if(action==='open-sidebar'){rememberSelection();chatUI.tray='';render();sidebarDialog.innerHTML=sidebar(state,page);sidebarDialog.showModal();sidebarDialog.querySelector('[data-action=close-sidebar]').focus();return;}
  if(action==='close-sidebar'){sidebarDialog.close();return;}
  if(action==='sort-sessions'){oldestFirst=!oldestFirst;render();return;}
