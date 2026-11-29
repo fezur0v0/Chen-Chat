@@ -106,7 +106,7 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
   closeMenu();
   const animate=motion()&&!ui.editing;
   if(animate){
-   const animations=fadePage(page,null,.7,{duration:70,easing:'ease-in',fill:'forwards'});
+   const animations=fadePage(page,null,.7,{duration:175,easing:'ease-in',fill:'forwards'});
    const pending={next,animations};
    pageTurn=pending;
    await Promise.allSettled(animations.map(animation=>animation.finished));
@@ -117,7 +117,7 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
   ui.page=next;
   refresh();
   app.querySelector('.home-page').scrollTop=0;
-  if(animate&&motion())fadePage(page,.7,1,{duration:130,easing:'ease-out'});
+  if(animate&&motion())fadePage(page,.7,1,{duration:325,easing:'ease-out'});
  }
  function clearEdge(){clearTimeout(edgeTimer);edgeTimer=null;edgePage=null;}
  function finishDrag(save){if(!drag)return;clearEdge();drag.ghost.remove();const pages=ui.dragPages,kind=drag.type;drag=null;ui.dragPages=null;if(save)commit(s=>{s.home.pages=pages;s.home.widgets.sort((a,b)=>pages.flat().indexOf(a.type)-pages.flat().indexOf(b.type));});ui.page=Math.max(0,getState().home.pages.findIndex(list=>list.includes(kind)));refresh();ignoreClickUntil=Date.now()+200;}
