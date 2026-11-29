@@ -20,7 +20,7 @@ export function createChatGeneration({getState,setState,persist,render,enabled=t
  function saveReply(id,result,stamp){
   if(!valid(id,stamp))return false;
   const snapshot=structuredClone(getState()),s=session(id);
-  const message=result.message||{id:crypto.randomUUID(),role:'assistant',text:result.text,time:Date.now(),status:'local',model:result.model||result.requestedModel,attachments:[]};
+  const message=result.message||{id:crypto.randomUUID(),role:'assistant',text:result.text,time:Date.now(),status:'local',model:result.model||result.requestedModel,reasoningSummary:result.reasoningSummary||'',reasoningText:result.reasoningText||'',attachments:[]};
   s.messages.push(message);
   try{if(!persist())throw new Error('save failed');}
   catch{

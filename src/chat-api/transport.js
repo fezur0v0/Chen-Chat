@@ -2,6 +2,7 @@ import {normalizeEndpoint,PROVIDER_PROTOCOLS} from '../provider.js';
 
 export class ChatAPIError extends Error{}
 const textParts=parts=>parts.filter(p=>p.type==='text').map(p=>p.text).join('\n\n');
+const displayReasoning=value=>typeof value==='string'?value.trim().slice(0,30000):'';
 function mergeTurns(messages,convert){
  const turns=[];
  for(const m of messages.filter(m=>m.role!=='system')){
@@ -19,8 +20,10 @@ export function chatRequest(provider,{model,messages,maxTokens=4096},key){
   url=base+'/messages';headers={...headers,'x-api-key':key.trim(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'};
   body={model,max_tokens:maxTokens,stream:false,system,messages:mergeTurns(messages,p=>p.type==='image'?{type:'image',source:{type:'base64',media_type:p.mediaType,data:p.data}}:{type:'text',text:p.text})};
  }else if(provider.protocol==='gemini'){
-  url=base+'/models/'+encodeURIComponent(model.replace(/^models\//,''))+':generateContent';headers['x-goog-api-key']=key.trim();
+  const modelId=model.replace(/^models\//,'');
+  url=base+'/models/'+encodeURIComponent(modelId)+':generateContent';headers['x-goog-api-key']=key.trim();
   body={systemInstruction:{parts:[{text:system}]},contents:mergeTurns(messages,p=>p.type==='image'?{inlineData:{mimeType:p.mediaType,data:p.data}}:{text:p.text}).map(m=>({role:m.role==='assistant'?'model':'user',parts:m.content})),generationConfig:{maxOutputTokens:maxTokens}};
+  if(new URL(base).hostname==='generativelanguage.googleapis.com'&&/^gemini-(?:2\.5-(?:pro|flash)|3(?:\.\d+)?-(?:pro|flash)|4-hydrogen)(?:$|-)/.test(modelId))body.generationConfig.thinkingConfig={includeThoughts:true};
  }else{
   url=base+'/chat/completions';headers.Authorization=`Bearer ${key.trim()}`;
   const officialOpenAI=provider.protocol==='openai'&&new URL(base).hostname==='api.openai.com';
@@ -29,19 +32,29 @@ export function chatRequest(provider,{model,messages,maxTokens=4096},key){
  return {url,headers,body};
 }
 export function chatResponse(protocol,body){
- let text='',reason='',model=typeof body?.model==='string'?body.model.slice(0,200):'';
- if(protocol==='anthropic'){text=(Array.isArray(body?.content)?body.content:[]).filter(p=>p.type==='text').map(p=>p.text||'').join('\n');reason=body?.stop_reason;}
+ let text='',reason='',reasoningSummary='',reasoningText='';
+ const model=typeof body?.model==='string'?body.model.slice(0,200):'';
+ if(protocol==='anthropic'){
+  const parts=Array.isArray(body?.content)?body.content:[];
+  text=parts.filter(p=>p?.type==='text').map(p=>p.text||'').join('\n');
+  reasoningText=parts.filter(p=>p?.type==='thinking'&&typeof p.thinking==='string').map(p=>p.thinking).join('\n\n');
+  reason=body?.stop_reason;
+ }
  else if(protocol==='gemini'){
-  const candidate=body?.candidates?.[0];text=(Array.isArray(candidate?.content?.parts)?candidate.content.parts:[]).filter(p=>!p.thought&&typeof p.text==='string').map(p=>p.text).join('');reason=candidate?.finishReason;
+  const candidate=body?.candidates?.[0],parts=Array.isArray(candidate?.content?.parts)?candidate.content.parts:[];
+  text=parts.filter(p=>!p?.thought&&typeof p?.text==='string').map(p=>p.text).join('');
+  reasoningSummary=parts.filter(p=>p?.thought===true&&typeof p.text==='string').map(p=>p.text).join('\n\n');
+  reason=candidate?.finishReason;
   if(!text&&body?.promptFeedback?.blockReason)throw new ChatAPIError('服务方未返回回复，请调整消息内容后重试。');
  }else{
   const choice=body?.choices?.[0],content=choice?.message?.content;
   text=typeof content==='string'?content:Array.isArray(content)?content.filter(p=>p.type==='text').map(p=>p.text||'').join(''):choice?.message?.refusal||'';reason=choice?.finish_reason;
+  reasoningText=displayReasoning(choice?.message?.reasoning_content)||displayReasoning(choice?.message?.reasoning);
  }
  if(typeof text!=='string'||!text.trim())throw new ChatAPIError(['length','max_tokens','MAX_TOKENS'].includes(reason)?'回复达到了长度限制但没有正文，请提高预设的回复上限或换一个模型。':'模型没有返回可显示的文字，请检查模型能力或稍后重试。');
  const wrapped=/^```(?:text|xml|html)?\s*\n(<live>[\s\S]*<\/live>)\s*```$/i.exec(text.trim());text=(wrapped?.[1]||text).trim();
  if(text.length>60000)throw new ChatAPIError('回复超过单条消息容量，请降低回复上限后重试。');
- return {text,model,limited:['length','max_tokens','MAX_TOKENS'].includes(reason)};
+ return {text,model,reasoningSummary:displayReasoning(reasoningSummary),reasoningText:displayReasoning(reasoningText),limited:['length','max_tokens','MAX_TOKENS'].includes(reason)};
 }
 export async function generateChat(provider,context,key,{signal,fetcher=globalThis.fetch}={}){
  const request=chatRequest(provider,context,key);

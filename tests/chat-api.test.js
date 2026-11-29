@@ -47,10 +47,18 @@ test('OpenAI/DeepSeek, Anthropic and Gemini build the correct authenticated text
  const ant=chatRequest({protocol:'anthropic',baseUrl:''},sample,'fake-key');assert.equal(ant.url,'https://api.anthropic.com/v1/messages');assert.equal(ant.headers['x-api-key'],'fake-key');assert.equal(ant.body.system,'Instructions');assert.equal(ant.body.messages[0].content[1].source.media_type,'image/png');
  const gem=chatRequest({protocol:'gemini',baseUrl:''},{...sample,model:'models/test-model'},'fake-key');assert.equal(gem.url,'https://generativelanguage.googleapis.com/v1beta/models/test-model:generateContent');assert.equal(gem.headers['x-goog-api-key'],'fake-key');assert(!gem.url.includes('fake-key'));assert.equal(gem.body.contents[0].parts[1].inlineData.data,'YQ==');
 });
-test('responses retain displayed text and omit reasoning fields, with safe errors and outer live-fence cleanup',async()=>{
- assert.equal(chatResponse('deepseek',{choices:[{message:{content:'```xml\n<live>\nchar：你好\n</live>\n```',reasoning_content:'private-reasoning'}}]}).text,'<live>\nchar：你好\n</live>');
- assert.equal(chatResponse('anthropic',{content:[{type:'thinking',thinking:'hidden'},{type:'text',text:'Shown'}]}).text,'Shown');
- assert.equal(chatResponse('gemini',{candidates:[{content:{parts:[{thought:true,text:'Hidden'},{text:'Shown'}]}}]}).text,'Shown');
+test('responses retain provider reasoning apart from displayed text and keep safe errors',async()=>{
+ const deep=chatResponse('deepseek',{choices:[{message:{content:'```xml\n<live>\nchar：你好\n</live>\n```',reasoning_content:' DeepSeek thought '}}]});
+ assert.equal(deep.text,'<live>\nchar：你好\n</live>');assert.equal(deep.reasoningText,'DeepSeek thought');
+ const ant=chatResponse('anthropic',{content:[{type:'thinking',thinking:'Claude thought',signature:'opaque'},{type:'redacted_thinking',data:'opaque'},{type:'text',text:'Shown'}]});
+ assert.equal(ant.text,'Shown');assert.equal(ant.reasoningText,'Claude thought');assert.doesNotMatch(JSON.stringify(ant),/opaque/);
+ const gem=chatResponse('gemini',{candidates:[{content:{parts:[{thought:true,text:'Gemini summary'},{text:'Shown'}]}}]});
+ assert.equal(gem.text,'Shown');assert.equal(gem.reasoningSummary,'Gemini summary');
+ const plain=chatResponse('openai',{choices:[{message:{content:'Shown'}}]});assert.equal(plain.reasoningText,'');assert.equal(plain.reasoningSummary,'');
+ const relay=chatResponse('openai',{choices:[{message:{content:'Shown',reasoning:'Relay thought'}}]});assert.equal(relay.reasoningText,'Relay thought');
+ const thinkingModel={...sample,model:'models/gemini-2.5-pro'};
+ assert.equal(chatRequest({protocol:'gemini',baseUrl:''},thinkingModel,'fake').body.generationConfig.thinkingConfig.includeThoughts,true);
+ assert.equal(chatRequest({protocol:'gemini',baseUrl:'https://example.com'},thinkingModel,'fake').body.generationConfig.thinkingConfig,undefined);
  assert.throws(()=>chatResponse('deepseek',{choices:[{message:{reasoning_content:'hidden'},finish_reason:'length'}]}),/长度限制/);
  assert.throws(()=>chatResponse('anthropic',{content:{bad:true}}),/没有返回/);
  for(const fetcher of [async()=>({ok:false,status:401,text:async()=>'fake-secret'}),async()=>{throw new Error('fake-secret')},async()=>{throw new TypeError('fake-secret')}]){
@@ -73,7 +81,9 @@ test('stop, history edit, deleted session and reset reject late replies even if 
  }
 });
 test('quota failure keeps the received reply for retry-save without another paid request',async()=>{
- const h=harness(),id=h.state.active;h.saved=false;const waiting=h.gen.generate(id);h.pending.resolve({text:'Received text'});assert.equal(await waiting,false);assert.equal(h.state.sessions[0].messages.length,1);assert.equal(h.gen.view(id).retryLabel,'重试保存');assert.equal(h.gen.pendingText(id),'Received text');h.saved=true;assert.equal(await h.gen.retry(id),true);assert.equal(h.calls,1);assert.equal(h.state.sessions[0].messages.length,2);
+ const h=harness(),id=h.state.active;h.saved=false;const waiting=h.gen.generate(id);h.pending.resolve({text:'Received text',reasoningText:'Provider thought'});assert.equal(await waiting,false);assert.equal(h.state.sessions[0].messages.length,1);assert.equal(h.gen.view(id).retryLabel,'重试保存');assert.equal(h.gen.pendingText(id),'Received text');h.saved=true;assert.equal(await h.gen.retry(id),true);assert.equal(h.calls,1);assert.equal(h.state.sessions[0].messages.length,2);
+ const restored=normalizeState(JSON.parse(exportData(h.state)));assert.equal(restored.sessions[0].messages[1].reasoningText,'Provider thought');
+ addDraftMessage(restored,'Next question');assert.doesNotMatch(textOf(buildChatContext(restored,id).messages),/Provider thought/);
 });
 test('network retry reuses the user message, preview sends nothing, and timeout clears busy state',async()=>{
  let attempt=0;const h=harness({request:async()=>{if(attempt++===0)throw new Error('Temporary failure');return {text:'Recovered'}}}),id=h.state.active;assert.equal(await h.gen.generate(id),false);assert.equal(await h.gen.retry(id),true);assert.equal(h.state.sessions[0].messages.filter(m=>m.role==='user').length,1);assert.equal(h.calls,2);

@@ -46,8 +46,11 @@ test('new metadata handles malformed backups safely and preserves legacy chat an
  assert.equal(normalizeReply({messageId:'x'.repeat(101)}),null);assert.equal(normalizeVoice({fileId:'x'.repeat(101)}),null);
  assert.deepEqual(normalizeVoice({fileId:'ok',duration:Infinity,peaks:[NaN,-3,3],transcript:'文本'}),{fileId:'ok',duration:0,peaks:[0,1],transcript:'文本'});
 });
-test('thinking controls only appear for assistant summaries or explicit thinking state; times use real metadata',()=>{
- const s=createState();s.sessions[0].messages=[{id:'no',role:'assistant',text:'正文',time:1,attachments:[]}];assert(!chat(s).includes('class="reasoning-trigger'));
+test('thinking controls appear on assistant messages and handle missing records and real durations',()=>{
+ const s=createState();s.sessions[0].messages=[{id:'user',role:'user',text:'你好',time:0,attachments:[]},{id:'no',role:'assistant',text:'正文',time:1,attachments:[]}];
+ assert.equal((chat(s).match(/data-action="show-reasoning"/g)||[]).length,1);
+ const empty=chat(s,{tray:'reasoning',messageId:'no'});assert.match(empty,/没有可查看的思考记录/);assert.doesNotMatch(empty,/data-action="copy-reasoning"/);
+ s.sessions[0].messages.shift();
  s.sessions[0].messages[0].reasoningSummary='<script>摘要</script>\n\n第二段';s.sessions[0].messages[0].reasoningDurationMs=1250;
  const n=normalizeState(s),html=chat(n,{tray:'reasoning',messageId:'no'});assert(html.includes('1.3s'));assert(html.includes('&lt;script&gt;摘要'));assert(!html.includes('<script>'));assert(html.includes('<p>第二段</p>'));
  s.sessions[0].messages[0].reasoningSummary='';s.sessions[0].messages[0].reasoningStatus='thinking';assert(chat(s).includes('正在思考'));assert(!chat(s).includes('<time>'));

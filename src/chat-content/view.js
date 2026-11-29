@@ -6,13 +6,14 @@ import {formatVoiceTime,messageExcerpt} from './model.js';
 import {renderReplyContent} from './reply.js';
 import {transferStatus} from './transfers.js';
 export function reasoningTrigger(message){
- if(message.role!=='assistant'||(!message.reasoningSummary?.trim()&&message.reasoningStatus!=='thinking'))return '';
+ if(message.role!=='assistant')return '';
  const thinking=message.reasoningStatus==='thinking',duration=Number.isFinite(message.reasoningDurationMs)?`${Math.round(message.reasoningDurationMs/100)/10}s`:'';
- return `<button class="reasoning-trigger ${thinking?'is-thinking':''}" data-action="show-reasoning" data-id="${escape(message.id)}" ${!message.reasoningSummary?.trim()?'disabled':''} aria-label="${thinking?'正在思考':'查看思考摘要'}">${icon('memory')}<span>${thinking?'正在思考':'思考摘要'}</span>${!thinking&&duration?`<time>${duration}</time>`:''}${message.reasoningSummary?.trim()?icon('chevron'):''}</button>`;
+ return `<button type="button" class="reasoning-trigger ${thinking?'is-thinking':''}" data-action="show-reasoning" data-id="${escape(message.id)}" ${thinking&&!reasoningBody(message)?'disabled':''} aria-label="${thinking?'正在思考':'查看思考详情'}">${icon('memory')}<span>${thinking?'正在思考':'思考详情'}</span>${!thinking&&duration?`<time>${duration}</time>`:''}${!thinking||reasoningBody(message)?icon('chevron'):''}</button>`;
 }
+export const reasoningBody=message=>message?.reasoningSummary?.trim()||message?.reasoningText?.trim()||'';
 export function reasoningSheet(message){
- const summary=message?.reasoningSummary?.trim(),duration=Number.isFinite(message?.reasoningDurationMs)?`${Math.round(message.reasoningDurationMs/100)/10}s`:'';
- return `<section class="chat-tray glass bottom-sheet reasoning-tray" role="dialog" aria-modal="true" tabindex="-1" aria-label="思考摘要">${drawerHeader({title:'思考摘要',heading:'<span class="sr-only">思考摘要</span>'})}<div class="drawer-scroll"><div class="reasoning-intro"><span class="reasoning-mark">${icon('memory')}</span><div><span class="chat-eyebrow">A LITTLE THOUGHT</span><h2>思考摘要${duration?`<time>${duration}</time>`:''}</h2></div>${summary?'<button data-action="copy-reasoning" class="reasoning-copy">复制</button>':''}</div><div class="reasoning-content">${summary?summary.split(/\n\s*\n/).map(p=>`<p>${escape(p)}</p>`).join(''):'<p class="hint">还没有可展示的思考摘要。</p>'}</div><p class="reasoning-footnote">仅展示模型提供的摘要</p></div></section>`;
+ const content=reasoningBody(message),title=message?.reasoningSummary?.trim()?'思考摘要':'思考详情',duration=Number.isFinite(message?.reasoningDurationMs)?`${Math.round(message.reasoningDurationMs/100)/10}s`:'';
+ return `<section class="chat-tray glass bottom-sheet reasoning-tray" role="dialog" aria-modal="true" tabindex="-1" aria-label="${title}">${drawerHeader({title,heading:`<span class="sr-only">${title}</span>`})}<div class="drawer-scroll"><div class="reasoning-intro"><span class="reasoning-mark">${icon('memory')}</span><div><span class="chat-eyebrow">A LITTLE THOUGHT</span><h2>${title}${duration?`<time>${duration}</time>`:''}</h2></div>${content?'<button type="button" data-action="copy-reasoning" class="reasoning-copy">复制</button>':''}</div><div class="reasoning-content">${content?content.split(/\n\s*\n/).map(p=>`<p>${escape(p)}</p>`).join(''):'<p class="hint">这条回复没有可查看的思考记录。</p>'}</div>${content?'<p class="reasoning-footnote">来自模型返回的内容</p>':''}</div></section>`;
 }
 export function replyPreview(reply,session,{draft=false}={}){
  if(!reply)return '';
