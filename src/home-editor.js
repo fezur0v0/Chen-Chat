@@ -39,9 +39,10 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
  async function closeEditor(){if(!dialog.open||closingDialog)return;closingDialog=true;const revision=dialogRevision;await animateDrawerClose(dialog);if(revision!==dialogRevision)return;dialog.close();closingDialog=false;}
  bindDrawerDismiss(dialog,{panel:()=>dialog.open&&!closingDialog?dialog:null,close:closeEditor,backdrop:true});
  dialog.addEventListener('cancel',event=>{event.preventDefault();void closeEditor();});
- function header(title){return `${drawerHeader({title,action:'close',actionAttribute:'data-home-close'})}<p class="home-editor-error hint" role="alert" hidden></p>`;}
+ function header(title,showHeading=true){return `${drawerHeader({title,action:'close',actionAttribute:'data-home-close',showHeading})}<p class="home-editor-error hint" role="alert" hidden></p>`;}
  function open(kind){
   dialogRevision++;closingDialog=false;dialog.style.transform='';dialog.getAnimations().forEach(animation=>animation.cancel());if(!dialog.open)returnFocus=document.activeElement;
+  dialog.setAttribute('aria-label',kind==='note'?'编辑便签':'编辑主页小组件');
   type=kind;uploads=0;draft=structuredClone(getState());const h=draft.home;
   let content='';
   if(kind==='add'){
@@ -52,12 +53,12 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
    content=field('开始日期','since',h.since,'','date')+`<div class="home-avatar-editor">${[['user','userAvatar','你的头像'],['ai','aiAvatar','AI 头像']].map(([who,key,label])=>`<div><div data-avatar-preview="${key}">${avatar(draft,who)}</div><label class="upload-label">${label}<input type="file" data-home-avatar="${key}" accept="image/jpeg,image/png,image/webp"></label><button type="button" data-reset-avatar="${key}" class="text-button">恢复默认</button></div>`).join('')}</div>`+field('你的名字','userName',h.userName)+field('AI 名字','aiName',draft.persona.name)+field('你的气泡','userBubble',h.userBubble||'喵……')+field('AI 的气泡','aiBubble',h.aiBubble||'我在。')+`<p class="hint">开始当天为第 1 天。头像与名字也会同步用于对话。</p>`;
   }else{
    content=kind==='note'?'':field('组件标题','widgetTitle',h.widgetTitles?.[kind]||widgetLabels[kind]);
-   if(kind==='note')content+=`<label class="field"><span>便签内容</span><textarea name="note" maxlength="500" rows="5">${escape(h.note)}</textarea></label>`;
+   if(kind==='note')content+=`<section class="home-note-editor"><h2 id="home-note-title" class="home-note-title" lang="en">Notice</h2><textarea name="note" aria-labelledby="home-note-title" maxlength="500" rows="4">${escape(h.note)}</textarea></section>`;
    if(kind==='date')content+=`<label class="home-check"><input name="showWeekday" type="checkbox" ${h.showWeekday!==false?'checked':''}>显示星期</label>`;
    if(kind==='mood'){const options=[{value:'',label:'还没想好'},...diaryMoods(draft).map(m=>({value:m.name,label:m.name}))];content+=`<label class="field"><span>此刻的心情</span><select name="mood">${options.map(m=>`<option value="${escape(m.value)}" ${h.mood===m.value?'selected':''}>${escape(m.label)}</option>`).join('')}</select></label>`;}
    if(kind==='memory')content+=`<label class="field"><span>主页展示的记忆</span><select name="memoryId"><option value="">自动显示最新记忆</option>${draft.memories.filter(m=>!isExpired(m)).map(m=>`<option value="${escape(m.id)}" ${h.memoryId===m.id?'selected':''}>${escape(m.title)}</option>`).join('')}</select></label>`;
   }
-  dialog.innerHTML=kind==='add'?content:`<form id="home-widget-form">${header(kind==='anniversary'?'编辑纪念日':`编辑${widgetLabels[kind]}`)}${content}<div class="home-editor-footer"><button type="button" class="secondary" data-home-close>取消</button><button class="primary" type="submit">保存</button></div></form>`;
+  dialog.innerHTML=kind==='add'?content:`<form id="home-widget-form">${header(kind==='anniversary'?'编辑纪念日':`编辑${widgetLabels[kind]}`,kind!=='note')}${content}<div class="home-editor-footer"><button type="button" class="secondary" data-home-close>取消</button><button class="primary" type="submit">保存</button></div></form>`;
   if(!dialog.open)dialog.showModal();
   dialog.querySelector('[name=since]')?.setAttribute('required','');
   dialog.querySelectorAll('[name=userBubble],[name=aiBubble],[name=userName],[name=aiName],[name=title]').forEach(el=>el.maxLength=40);

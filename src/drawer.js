@@ -1,9 +1,11 @@
 import { escape } from './ui.js';
 
 // Shared sheet heading. Its handle is also a keyboard-accessible close control.
-export function drawerHeader({title,heading='',action='close-tray',music=false,actionAttribute='data-action'}) {
+export function drawerHeader({title,heading='',showHeading=true,action='close-tray',music=false,actionAttribute='data-action'}) {
  const attribute=music?'data-music-action':actionAttribute;
- return `<button type="button" class="tray-handle drawer-handle" ${attribute}="${escape(action)}" aria-label="收起${escape(title)}，可向下拖动"><span aria-hidden="true"></span></button><header class="tray-heading drawer-heading ${music?'music-sheet-heading':''}">${heading||`<h2>${escape(title)}</h2>`}</header>`;
+ const handle=`<button type="button" class="tray-handle drawer-handle" ${attribute}="${escape(action)}" aria-label="收起${escape(title)}，可向下拖动"><span aria-hidden="true"></span></button>`;
+ if(!showHeading)return handle;
+ return handle+`<header class="tray-heading drawer-heading ${music?'music-sheet-heading':''}">${heading||`<h2>${escape(title)}</h2>`}</header>`;
 }
 const motionAllowed=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
 export async function animateDrawerClose(panel) {
