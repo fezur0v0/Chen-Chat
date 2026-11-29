@@ -102,9 +102,7 @@ function renderHome(){
  const focusedDot=document.activeElement?.closest('.home-page-dots button')?.dataset.page;
  const template=document.createElement('template');template.innerHTML=home(state,homeEditor.ui);
  const next=template.content.firstElementChild,currentPage=desktop.querySelector('.home-desktop-page'),nextPage=next.querySelector('.home-desktop-page');
- const changedPage=currentPage.dataset.homePage!==nextPage.dataset.homePage;
  currentPage.replaceChildren(...nextPage.childNodes);
- if(changedPage)animatePageEntry(currentPage);
  currentPage.dataset.homePage=nextPage.dataset.homePage;
  currentPage.setAttribute('aria-label',nextPage.getAttribute('aria-label'));
  const dots=desktop.querySelector('.home-page-dots');dots.replaceChildren(...next.querySelector('.home-page-dots').childNodes);

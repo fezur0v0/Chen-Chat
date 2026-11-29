@@ -11,7 +11,7 @@ import { drawerHeader, bindDrawerDismiss, animateDrawerClose } from './drawer.js
 export function createHomeEditor({app,getState,setState,persist,renderHome,notify,compressImage,openApp}) {
  const ui={editing:false,page:0,dragPages:null};
  const dialog=document.createElement('dialog');dialog.className='glass home-editor-dialog app-sheet bottom-sheet';dialog.setAttribute('aria-label','编辑主页小组件');document.body.append(dialog);
- let closingDialog=false,dialogRevision=0,returnFocus;
+ let closingDialog=false,dialogRevision=0,returnFocus,pageTurn=null;
  let draft=null,type='',press=null,ignoreClickUntil=0,held=false,lastDate=localDate(),uploads=0;
  const menu=document.createElement('dialog');menu.className='glass home-context-menu';menu.setAttribute('aria-label','小组件菜单');document.body.append(menu);
  let menuType='',suppressMenuClick=false;
@@ -35,7 +35,7 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
  function refresh(){ui.page=Math.max(0,Math.min(ui.page,getState().home.pages.length-1));const y=app.querySelector('.home-page')?.scrollTop||0;renderHome();const page=app.querySelector('.home-page');if(page)page.scrollTop=y;}
  function report(message){const el=dialog.querySelector('.home-editor-error');if(el){el.hidden=false;el.textContent=message;}else notify(message);}
  function commit(change){const before=structuredClone(getState());change(getState());if(!persist()){setState(before);if(dialog.open)report('保存失败，本机存储空间可能不足。当前修改尚未保存。');return false;}return true;}
- function begin(){closeMenu();if(ui.editing)return;ui.editing=true;refresh();if(motion())app.querySelectorAll('.home-widget').forEach(el=>el.animate([{transform:'rotate(-.5deg)'},{transform:'rotate(.5deg)'},{transform:'rotate(0)'}],{duration:260,iterations:2}));}
+ function begin(){closeMenu();if(ui.editing)return;cancelPageTurn();ui.editing=true;refresh();if(motion())app.querySelectorAll('.home-widget').forEach(el=>el.animate([{transform:'rotate(-.5deg)'},{transform:'rotate(.5deg)'},{transform:'rotate(0)'}],{duration:260,iterations:2}));}
  async function closeEditor(){if(!dialog.open||closingDialog)return;closingDialog=true;const revision=dialogRevision;await animateDrawerClose(dialog);if(revision!==dialogRevision)return;dialog.close();closingDialog=false;}
  bindDrawerDismiss(dialog,{panel:()=>dialog.open&&!closingDialog?dialog:null,close:closeEditor,backdrop:true});
  dialog.addEventListener('cancel',event=>{event.preventDefault();void closeEditor();});
@@ -71,7 +71,7 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
   if(action==='edit'){open(kind);return;}
   if(action==='add'){begin();open('add');return;}
   if(action==='hide'){remove(kind);return;}
-  if(action==='page'){switchPage(Number(target.dataset.page));return;}
+  if(action==='page'){void switchPage(Number(target.dataset.page));return;}
   if(action==='add-page'){if(getState().home.pages.length>=12)return;if(commit(s=>s.home.pages.push([]))){ui.page=getState().home.pages.length-1;refresh();}return;}
 
  }
@@ -81,7 +81,44 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
  let gesture=null,drag=null,edgeTimer=null,edgePage=null,consumeTouchEnd=false;
  app.addEventListener('touchmove',e=>{const t=e.touches[0];if(!gesture||!t)return;const dx=Math.abs(t.clientX-gesture.x),dy=Math.abs(t.clientY-gesture.y);if((ui.editing&&gesture.type||dx>8&&dx>dy*1.2)&&e.cancelable)e.preventDefault();},{passive:false});
  app.addEventListener('touchend',e=>{if(consumeTouchEnd){if(e.cancelable)e.preventDefault();consumeTouchEnd=false;}},{passive:false});
- function switchPage(next){const pages=ui.dragPages||getState().home.pages;if(next<0||next>=pages.length||next===ui.page)return;const direction=next>ui.page?1:-1;closeMenu();app.querySelector('.home-desktop-page')?.getAnimations().forEach(animation=>animation.cancel());ui.page=next;refresh();app.querySelector('.home-page').scrollTop=0;const page=app.querySelector('.home-desktop-page');if(motion())page?.animate([{transform:`translateX(${direction*18}px)`},{transform:'translateX(0)'}],{duration:140,easing:'ease-out'});}
+ // Fade the tiles themselves so their glass still samples the wallpaper.
+ function fadePage(page,from,to,{duration,easing,fill='none'}){
+  return Array.from(page.querySelectorAll('.widget-surface > *, .home-page-empty'),tile=>{
+   const opacity=from??getComputedStyle(tile).opacity;
+   tile.getAnimations().find(animation=>animation.id==='home-page-fade')?.cancel();
+   const animation=tile.animate([{opacity},{opacity:to}],{duration,easing,fill});
+   animation.id='home-page-fade';
+   return animation;
+  });
+ }
+ function cancelPageTurn(){
+  const pending=pageTurn;
+  pageTurn=null;
+  pending?.animations.forEach(animation=>animation.cancel());
+ }
+ async function switchPage(next){
+  const pages=ui.dragPages||getState().home.pages;
+  if(next<0||next>=pages.length||next===pageTurn?.next)return;
+  cancelPageTurn();
+  if(next===ui.page)return;
+  const page=app.querySelector('.home-desktop-page');
+  if(!page)return;
+  closeMenu();
+  const animate=motion()&&!ui.editing;
+  if(animate){
+   const animations=fadePage(page,null,.7,{duration:70,easing:'ease-in',fill:'forwards'});
+   const pending={next,animations};
+   pageTurn=pending;
+   await Promise.allSettled(animations.map(animation=>animation.finished));
+   if(pageTurn!==pending)return;
+   cancelPageTurn();
+   if(!page.isConnected)return;
+  }
+  ui.page=next;
+  refresh();
+  app.querySelector('.home-page').scrollTop=0;
+  if(animate&&motion())fadePage(page,.7,1,{duration:130,easing:'ease-out'});
+ }
  function clearEdge(){clearTimeout(edgeTimer);edgeTimer=null;edgePage=null;}
  function finishDrag(save){if(!drag)return;clearEdge();drag.ghost.remove();const pages=ui.dragPages,kind=drag.type;drag=null;ui.dragPages=null;if(save)commit(s=>{s.home.pages=pages;s.home.widgets.sort((a,b)=>pages.flat().indexOf(a.type)-pages.flat().indexOf(b.type));});ui.page=Math.max(0,getState().home.pages.findIndex(list=>list.includes(kind)));refresh();ignoreClickUntil=Date.now()+200;}
  function startDrag(e){
@@ -95,7 +132,7 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
   const bounds=app.querySelector('.home-desktop').getBoundingClientRect(),pages=ui.dragPages;
   const dot=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-home-action="page"]');
   const next=dot?Number(dot.dataset.page):e.clientX<bounds.left+24?ui.page-1:e.clientX>bounds.right-24?ui.page+1:null;
-  if(next!==null&&next>=0&&next<pages.length&&next!==ui.page){if(edgePage!==next){clearEdge();edgePage=next;edgeTimer=setTimeout(()=>{edgeTimer=null;const placed=move(pages,drag.type,next,pages[next].length);switchPage(next);if(!placed)notify('这一页放不下了，可以继续翻页寻找空位。');app.querySelector(`[data-home-widget="${drag.type}"]`)?.classList.add('home-drag-placeholder');},650);}}else clearEdge();
+  if(next!==null&&next>=0&&next<pages.length&&next!==ui.page){if(edgePage!==next){clearEdge();edgePage=next;edgeTimer=setTimeout(()=>{edgeTimer=null;const placed=move(pages,drag.type,next,pages[next].length);void switchPage(next);if(!placed)notify('这一页放不下了，可以继续翻页寻找空位。');app.querySelector(`[data-home-widget="${drag.type}"]`)?.classList.add('home-drag-placeholder');},650);}}else clearEdge();
   const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-home-widget]');
   if(target&&target.dataset.homeWidget!==drag.type){const type=target.dataset.homeWidget,r=target.getBoundingClientRect(),index=pages[ui.page].filter(t=>t!==drag.type).indexOf(type),after=pages[ui.page].indexOf(drag.type)<pages[ui.page].indexOf(type)||e.clientY>r.top+r.height*.65;
    if(!move(pages,drag.type,ui.page,index+(after?1:0)))return;refresh();app.querySelector(`[data-home-widget="${drag.type}"]`)?.classList.add('home-drag-placeholder');
@@ -109,7 +146,7 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
   if(!ui.editing&&widget)press={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{press=null;gesture=null;held=true;showMenu(widget);},550)};
  });
  app.addEventListener('pointermove',e=>{if(!gesture||e.pointerId!==gesture.id)return;const distance=Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y);if(distance>10)cancel();if(ui.editing&&gesture.type){if(!drag&&distance>8)startDrag(e);else if(drag)updateDrag(e);}});
- app.addEventListener('pointerup',e=>{cancel();if(drag){consumeTouchEnd=e.pointerType==='touch';finishDrag(true);}else if(gesture&&e.pointerId===gesture.id){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4){consumeTouchEnd=e.pointerType==='touch';const next=ui.page+(dx<0?1:-1);ignoreClickUntil=Date.now()+200;setTimeout(()=>{if(app.querySelector('.home-desktop'))switchPage(next);},0);}}gesture=null;if(held){ignoreClickUntil=Date.now()+200;held=false;}});
+ app.addEventListener('pointerup',e=>{cancel();if(drag){consumeTouchEnd=e.pointerType==='touch';finishDrag(true);}else if(gesture&&e.pointerId===gesture.id){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4){consumeTouchEnd=e.pointerType==='touch';const next=(pageTurn?.next??ui.page)+(dx<0?1:-1);ignoreClickUntil=Date.now()+200;setTimeout(()=>{if(app.querySelector('.home-desktop'))void switchPage(next);},0);}}gesture=null;if(held){ignoreClickUntil=Date.now()+200;held=false;}});
  app.addEventListener('pointercancel',()=>{cancel();finishDrag(false);gesture=null;});
  app.addEventListener('scroll',cancel,true);
  app.addEventListener('contextmenu',e=>{const widget=e.target.closest('[data-home-widget]');if(!widget)return;e.preventDefault();cancel();showMenu(widget);});
@@ -144,5 +181,5 @@ export function createHomeEditor({app,getState,setState,persist,renderHome,notif
  dialog.addEventListener('close',()=>{if(dialog.open)return;dialogRevision++;closingDialog=false;dialog.style.transform='';dialog.getAnimations().forEach(animation=>animation.cancel());draft=null;const target=app.querySelector(type==='add'?'[data-home-action=add]':`[data-home-widget="${type}"]`);(target||(returnFocus?.isConnected?returnFocus:null))?.focus({preventScroll:true});});
  function clock(){if(lastDate!==localDate()){lastDate=localDate();if(app.querySelector('.home-page'))refresh();}const clock=app.querySelector('[data-home-clock]');const now=new Date(),h=getState().home,days=daysTogether(h.since);if(clock){clock.textContent=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});clock.dateTime=now.toISOString();}const count=app.querySelector('[data-home-days]');if(count)count.textContent=days>0?days:1-(days||0);const unit=app.querySelector('[data-home-days-unit]');if(unit)unit.textContent='days';}
  setInterval(clock,1000);document.addEventListener('visibilitychange',clock);
- return {ui,exit(){closeMenu();finishDrag(false);ui.editing=false;ui.page=Math.max(0,Math.min(ui.page,getState().home.pages.length-1));cancel();gesture=null;},clock};
+ return {ui,exit(){cancelPageTurn();closeMenu();finishDrag(false);ui.editing=false;ui.page=Math.max(0,Math.min(ui.page,getState().home.pages.length-1));cancel();gesture=null;},clock};
 }
