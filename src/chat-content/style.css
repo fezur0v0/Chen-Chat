@@ -9,8 +9,8 @@
 @keyframes thought-breathe{50%{opacity:.4}}
 .chat-view>.reasoning-tray.bottom-sheet{max-height:min(680px,82dvh,var(--drawer-safe-height))}
 .reasoning-intro{display:flex;align-items:baseline;gap:14px;padding:8px 7px 6px}
-.reasoning-intro h2{display:inline-flex;align-items:center;gap:8px;margin:0;font:italic 28px/1.15 var(--font-en);color:var(--ink)}
-.reasoning-intro h2 svg{width:17px;height:17px;flex-shrink:0;stroke-width:2}
+.reasoning-intro h2{display:inline-flex;align-items:center;gap:8px;margin:0;font:italic 26px/1.15 var(--font-en);color:var(--ink)}
+.reasoning-intro h2 svg{width:21px;height:21px;flex-shrink:0;stroke-width:2}
 .reasoning-intro time{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .reasoning-tray .reasoning-content{min-height:80px;margin:0;padding:14px 7px;border:0;border-radius:0;background:none;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.95 var(--font-ui);color:var(--ink);user-select:text}
 .reasoning-content p+p{margin-top:16px}
