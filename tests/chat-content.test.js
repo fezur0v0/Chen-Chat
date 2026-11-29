@@ -53,7 +53,7 @@ test('thinking controls appear on assistant messages and handle missing records 
  s.sessions[0].messages.shift();
  s.sessions[0].messages[0].reasoningSummary='<script>摘要</script>\n\n第二段';s.sessions[0].messages[0].reasoningDurationMs=1250;
  const n=normalizeState(s),html=chat(n,{tray:'reasoning',messageId:'no'});assert(html.includes('1.3s'));assert(html.includes('&lt;script&gt;摘要'));assert(!html.includes('<script>'));assert(html.includes('<p>第二段</p>'));
- assert.match(html,/<h2 lang="en">thinking<\/h2>/);assert.doesNotMatch(html,/copy-reasoning|来自模型返回的内容|A LITTLE THOUGHT/);
+ assert.match(html,/<h2 lang="en"><svg[^>]+aria-hidden="true">.*<\/svg><span>thinking<\/span><\/h2>/);assert.doesNotMatch(html,/copy-reasoning|来自模型返回的内容|A LITTLE THOUGHT/);
  s.sessions[0].messages[0].reasoningSummary='';s.sessions[0].messages[0].reasoningStatus='thinking';assert(chat(s).includes('MISS YOU'));assert(!chat(s).includes('<time>'));
 });
 test('the pending reasoning indicator and stop action stay in the message list',()=>{
