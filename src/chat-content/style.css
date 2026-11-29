@@ -232,10 +232,8 @@
 .composer .compose-row textarea{flex:1;min-width:0;width:0;min-height:44px;max-height:164px;padding:10px 3px;border:0;background:none;line-height:24px;font-size:16px;border-radius:8px;outline-offset:-2px}
 .compose-row textarea::placeholder{color:var(--muted);opacity:.85}
 .composer-actions{display:flex;align-items:center;flex-shrink:0;gap:0}
-.compose-row button>svg{width:21px;height:21px}
+.compose-row button>svg,.composer-actions .send svg{width:21px;height:21px}
 .composer-actions .send>span{display:grid;place-items:center}
-.composer-actions .send svg{width:22px;height:22px}
-.composer-actions .send[data-mode=send]{color:var(--accent)}
 .composer-actions .send[data-mode=reply]{background:rgb(var(--tint) / .16)}
 .composer-actions .send[data-mode=send] .send-reply,
 .composer-actions .send[data-mode=reply] .send-plane{display:none}

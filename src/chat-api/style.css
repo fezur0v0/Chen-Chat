@@ -3,3 +3,4 @@
 .chat-generation-note>button{min-width:44px;min-height:44px;padding:0 8px;border-radius:12px;color:var(--ink);font-size:12px}
 .chat-generation-note.is-error{background:rgb(var(--tint) / .1)}
 .composer .send:disabled{opacity:.4;cursor:default}
+.composer .send[data-mode=send]:disabled{opacity:1}

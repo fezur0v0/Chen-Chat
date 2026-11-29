@@ -20,7 +20,7 @@ export function reasoningTrigger(message){
 export function reasoningSheet(message){
  const content=message?.reasoningSummary?.trim()||message?.reasoningText?.trim()||'';
  const duration=Number.isFinite(message?.reasoningDurationMs)?`${Math.round(message.reasoningDurationMs/100)/10}s`:'';
- return `<section class="chat-tray glass bottom-sheet reasoning-tray" role="dialog" aria-modal="true" tabindex="-1" aria-label="思考详情">${drawerHeader({title:'思考详情',showHeading:false})}<div class="drawer-scroll"><header class="reasoning-intro"><h2 lang="en">${icon('activity')}<span>thinking</span></h2>${duration?`<time>${duration}</time>`:''}</header><div class="reasoning-content">${content?content.split(/\n\s*\n/).map(p=>`<p>${escape(p)}</p>`).join(''):'<p class="hint">这条回复没有可查看的思考记录。</p>'}</div></div></section>`;
+ return `<section class="chat-tray glass bottom-sheet reasoning-tray" role="dialog" aria-modal="true" tabindex="-1" aria-label="思考详情">${drawerHeader({title:'思考详情',showHeading:false})}<div class="drawer-scroll"><header class="reasoning-intro"><h2 lang="en">${icon('heart-pulse')}<span>thinking</span></h2>${duration?`<time>${duration}</time>`:''}</header><div class="reasoning-content">${content?content.split(/\n\s*\n/).map(p=>`<p>${escape(p)}</p>`).join(''):'<p class="hint">这条回复没有可查看的思考记录。</p>'}</div></div></section>`;
 }
 export function replyPreview(reply,session,{draft=false}={}){
  if(!reply)return '';
