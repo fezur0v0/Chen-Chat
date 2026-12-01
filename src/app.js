@@ -3,6 +3,8 @@ import {createShoppingApp} from './apps/shopping/controller.js';
 import {createTakeawayApp} from './apps/takeaway/controller.js';
 import {bindAndroidBack} from './system-back.js';
 import {createChatGeneration} from './chat-api/controller.js';
+import {saveSpeechProfile} from './speech/service.js';
+import {createReader,spokenReply} from './speech/reader.js';
 import {bindProvider} from './provider.js';
 import {createSidebarItemMenu} from './sidebar-menu/controller.js';
 import {createBackupManager} from './backup/controller.js';
@@ -52,7 +54,14 @@ const takeawayApp=createTakeawayApp({app,getState:()=>state,persist,notify});
 const musicApp=createMusicApp({app,getState:()=>state,setState:value=>{state=value;},persist,notify,compressImage});
 const promptLibraries=createPromptLibraries({app,getState:()=>state,setState:value=>{state=value;},persist,notify});
 const stickerLibrary=createStickerLibrary({app,getState:()=>state,setState:value=>{state=value;},getUI:()=>chatUI,persist,notify,compressImage});
-const chatMedia=createChatMedia({app,getState:()=>state,getUI:()=>chatUI,isChat:()=>page==='chat',render,notify,sendVoice,insertTranscript});
+const reader=createReader(notify);
+let readerScope='';
+function readVoice(button,words){
+ const bubble=button.closest('[data-message-id]');
+ const index=[...bubble.querySelectorAll('[data-live-voice]')].indexOf(button);
+ void reader.toggle(bubble.dataset.messageId+'/'+index,words,state.persona.voiceId);
+}
+const chatMedia=createChatMedia({app,getState:()=>state,getUI:()=>chatUI,isChat:()=>page==='chat',render,notify,sendVoice,insertTranscript,persist,readVoice});
 const generation=createChatGeneration({getState:()=>state,setState:value=>{state=value;},persist,render:renderGeneration});
 const backupManager=createBackupManager({app,getState:()=>state,storage,media:{music:musicFile,voice:voiceFile},persist,notify,applyRestored,canStart:()=>!musicApp.ui.busy&&!galleryApp.ui.busy&&!chatUI.voiceBusy&&!chatUI.voiceRecording&&!generation.isBusy()});
 const sidebarItemMenu=createSidebarItemMenu({getState:()=>state,setState:value=>{state=value;},persist,notify,onChange:({kind,id,operation,previousActive})=>{if(kind==='session'&&operation==='delete'&&previousActive===id){composeDraft='';chatUI.attachments=[];chatUI.replyTo=null;composerSession=state.active;}render();}});
@@ -94,6 +103,8 @@ function animatePageEntry(target){
  animation.id='page-entry';
 }
 function render(){
+ const scope=page+'/'+state.active;
+ if(readerScope!==scope){reader.stop();readerScope=scope;}
  generation.reconcile();chatUI.generation=generation.view(state.active);
  for(const node of app.querySelectorAll('details')){if(node.open)opened.add(node.id);else opened.delete(node.id);}
  applyAppearance();
@@ -161,7 +172,7 @@ function goto(next){
 function focusSettings(id){if(id==='appearance-settings'){goto('app-appearance');return;}goto('settings');const d=document.getElementById(id);if(d){d.open=true;opened.add(id);d.scrollIntoView({behavior:'smooth',block:'start'});}}
 function showMemoryEditor(item,source=''){dialog.innerHTML=memoryEditor(item,source);dialog.showModal();dialog.querySelector('[name=title]').focus();}
 function closeModal(){dialog.close();}
-function applyRestored(next){generation.reset();sidebarItemMenu.reset();chatMedia.reset();stickerLibrary.reset();galleryApp.reset();musicApp.reset();state=next;composeDraft='';chatUI={tray:'',tab:'stickers',attachments:[]};memorySearch='';memoryFilter='all';opened.add('storage-settings');goto('settings');}
+function applyRestored(next){reader.stop();generation.reset();sidebarItemMenu.reset();chatMedia.reset();stickerLibrary.reset();galleryApp.reset();musicApp.reset();state=next;composeDraft='';chatUI={tray:'',tab:'stickers',attachments:[]};memorySearch='';memoryFilter='all';opened.add('storage-settings');goto('settings');}
 
 function validEndpoint(value){if(!value)return true;try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash;}catch{return false;}}
 function handleAction(e){
@@ -230,6 +241,11 @@ app.addEventListener('click',event=>{
  catch(error){state=snapshot;notify(error.message);}
 });
 sidebarDialog.addEventListener('click',e=>{if(e.target===sidebarDialog){const r=sidebarDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)sidebarDialog.close();}else handleAction(e);});
+app.addEventListener('click',e=>{
+ if(!e.target.closest('[data-preview-voice]'))return;
+ const voice=app.querySelector('#persona-form [name=voiceId]').value;
+ void reader.toggle('preview/'+voice,'今天也想听听你的声音。',voice);
+});
 app.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target,data=Object.fromEntries(new FormData(form));
  if(form.id==='compose'){
@@ -244,7 +260,8 @@ app.addEventListener('submit',e=>{
   render();
   app.querySelector('[name=message]')?.focus();
  }
- else if(form.getAttribute('id')==='persona-form'){if(!data.name.trim())return notify('请填写 AI 名字。');state.persona={name:data.name.trim().slice(0,40),prompt:data.prompt};saveNotice('角色已保存。');}
+ else if(form.dataset.speechService){try{saveSpeechProfile(form.dataset.speechService,data);notify('语音设置已保存。');}catch(error){notify(error.message);}}
+ else if(form.getAttribute('id')==='persona-form'){if(!data.name.trim())return notify('请填写 AI 名字。');state.persona={name:data.name.trim().slice(0,40),prompt:data.prompt,voiceId:data.voiceId.trim().slice(0,200)};saveNotice('角色已保存。');}
  else if(form.getAttribute('id')==='plugin-form'){if(!data.name.trim()||!data.url.trim())return notify('请填写名称和服务地址。');if(!validEndpoint(data.url.trim()))return notify('请使用不含密钥、查询参数或账号信息的 HTTPS 地址。');const p={id:data.id||crypto.randomUUID(),name:data.name.trim().slice(0,80),type:data.type,url:data.url.trim()},i=state.plugins.findIndex(x=>x.id===p.id);if(i<0)state.plugins.push(p);else state.plugins[i]=p;saveNotice('配置已保存，插件运行尚未接入。');render();}
 });
 app.addEventListener('input',e=>{
@@ -334,7 +351,7 @@ bindDrawerDismiss(app,{panel:()=>closingTray?null:app.querySelector('.chat-tray'
 
 const messageDialog=document.createElement('dialog');messageDialog.className='glass message-dialog';messageDialog.setAttribute('aria-label','消息操作');document.body.append(messageDialog);
 let press=null,messageTarget=null,suppressedVoice=null;
-function openMessageMenu(id,anchor,voice=null){const session=state.sessions.find(s=>s.id===state.active),message=session.messages.find(m=>m.id===id);if(!message||chatUI.tray||messageDialog.open)return;messageTarget={session:session.id,id,voice};const actions=message.role==='user'?[['copy','复制'],['reply','引用'],['edit','编辑消息'],['rollback','回滚至此'],['branch','创建分支'],['delete','删除']]:[['copy','复制'],['reply','引用'],['branch','创建分支'],['delete','删除']];if(voice)actions.splice(1,0,['transcript','转文字']);messageDialog.innerHTML=`<div class="message-menu">${actions.map(([action,label])=>`<button data-message-action="${action}" class="${action==='delete'?'destructive':''}">${label}</button>`).join('')}</div>`;messageDialog.style.left=`${Math.max(12,Math.min(innerWidth-212,anchor.x))}px`;messageDialog.style.top=`${Math.max(12,Math.min(innerHeight-actions.length*48-24,anchor.y))}px`;messageDialog.showModal();messageDialog.querySelector('button').focus({preventScroll:true});}
+function openMessageMenu(id,anchor,voice=null){const session=state.sessions.find(s=>s.id===state.active),message=session.messages.find(m=>m.id===id);if(!message||chatUI.tray||messageDialog.open)return;messageTarget={session:session.id,id,voice};const actions=message.role==='user'?[['copy','复制'],['reply','引用'],['edit','编辑消息'],['rollback','回滚至此'],['branch','创建分支'],['delete','删除']]:[['copy','复制'],['reply','引用'],['branch','创建分支'],['delete','删除']];if(spokenReply(message))actions.splice(1,0,['read',reader.matches(message.id)?'停止朗读':'朗读']);if(voice)actions.splice(1,0,['transcript','转文字']);messageDialog.innerHTML=`<div class="message-menu">${actions.map(([action,label])=>`<button data-message-action="${action}" class="${action==='delete'?'destructive':''}">${label}</button>`).join('')}</div>`;messageDialog.style.left=`${Math.max(12,Math.min(innerWidth-212,anchor.x))}px`;messageDialog.style.top=`${Math.max(12,Math.min(innerHeight-actions.length*48-24,anchor.y))}px`;messageDialog.showModal();messageDialog.querySelector('button').focus({preventScroll:true});}
 function cancelPress(){if(press)clearTimeout(press.timer);press=null;}
 app.addEventListener('pointerdown',e=>{const bubble=e.target.closest('[data-message-id]');const voice=e.target.closest('[data-live-voice],[data-voice-key]');if(!bubble||e.button!==0||e.target.closest('input,textarea,select,a')||(!voice&&e.target.closest('button')))return;cancelPress();const id=bubble.dataset.messageId,x=e.clientX,y=e.clientY;press={x,y,timer:setTimeout(()=>{press=null;if(voice)suppressedVoice={node:voice,until:performance.now()+1200};openMessageMenu(id,{x,y},voice);},500)};});
 app.addEventListener('pointermove',e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)cancelPress();});
@@ -344,6 +361,7 @@ app.addEventListener('keydown',e=>{const bubble=e.target.closest('[data-message-
 // Swallow the release click after a voice long-press, before playback handlers run.
 app.addEventListener('click',e=>{if(suppressedVoice&&performance.now()<suppressedVoice.until&&suppressedVoice.node.contains(e.target)){suppressedVoice=null;e.preventDefault();e.stopImmediatePropagation();}},true);
 messageDialog.addEventListener('click',async e=>{if(e.target===messageDialog){const r=messageDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)messageDialog.close();return;}if(e.target.closest('[data-cancel-edit]')){messageDialog.close();return;}const action=e.target.closest('[data-message-action]')?.dataset.messageAction;if(!action||messageTarget?.session!==state.active)return;const message=state.sessions.find(s=>s.id===state.active)?.messages.find(m=>m.id===messageTarget.id);if(!message)return;
+ if(action==='read'){messageDialog.close();void reader.toggle(message.id,spokenReply(message),state.persona.voiceId);return;}
  if(action==='transcript'){const voice=messageTarget.voice;messageDialog.close();chatMedia.showTranscript(voice);return;}
  if(action==='copy'){try{await navigator.clipboard.writeText(message.text||message.attachments?.map(a=>a.name).join('、')||'');messageDialog.close();notify('已复制。');}catch{notify('浏览器未允许复制，请重试或手动选择文字。');}return;}
  if(action==='reply'){chatUI.replyTo=makeReply(state,message);messageTarget=null;messageDialog.close();render();app.querySelector('[name=message]')?.focus({preventScroll:true});return;}

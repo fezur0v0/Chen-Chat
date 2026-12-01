@@ -1,14 +1,15 @@
+import {speechProfile,transcribe} from '../speech/service.js';
 import {voiceFile,analyzeVoice} from './voice-files.js';
 import {formatVoiceTime} from './model.js';
 import {musicIcon} from '../apps/music/icons.js';
 import {createVoiceRecorder} from './recorder.js';
-export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,render,notify,sendVoice,insertTranscript}){
+export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,render,notify,sendVoice,insertTranscript,persist,readVoice}){
  const audio=new Audio();audio.preload='metadata';
  const picker=document.createElement('input');picker.type='file';picker.accept='audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.webm';picker.hidden=true;picker.dataset.chatVoice='';document.body.append(picker);
  let active=null,url='',revision=0,importRevision=0,busy=false,relink=null,loading=false,error='',pendingSession='',seeking=false;
- const drafts=new Set();
+ const drafts=new Set(),transcribing=new Map();
  let recordingSession='',gesture=null,outcome='';
- const recorder=createVoiceRecorder({notify,onState(active,finishing=false){
+ const recorder=createVoiceRecorder({notify,useBrowserRecognition:()=>!speechProfile('stt').endpoint,onState(active,finishing=false){
   getUI().voiceRecording=active;getUI().voiceFinishing=finishing;
   if(active){if(finishing)gesture=null;paintRecording();return;}
   const wasFocused=document.activeElement?.matches('[data-voice-action=hold]');
@@ -17,10 +18,15 @@ export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,rende
    render();
    if(wasFocused&&recordingSession===getState().active)app.querySelector('[data-voice-action=hold], [name=message]')?.focus({preventScroll:true});
   }
- },async onFile(file,transcript,duration,isCurrent){
+ },async onFile(file,transcript,duration,isCurrent,signal){
   const valid=()=>isCurrent()&&isChat()&&recordingSession===getState().active;
   if(!valid())return;
   if(duration<.3)throw new Error('录音太短，请按住再说话。');
+  let failure='';
+  if(outcome==='text'&&speechProfile('stt').endpoint){
+   try{transcript=await transcribe(file,signal);}catch(error){failure=error.message||'转写失败。';}
+   if(!valid())return;
+  }
   if(outcome==='text'&&transcript&&insertTranscript(transcript)){getUI().voiceMode=false;return;}
   let metadata;try{metadata=await analyzeVoice(file);}catch{metadata={duration,peaks:[]};}
   if(!valid())return;
@@ -33,7 +39,7 @@ export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,rende
    const ui=getUI();
    if(ui.attachments.length>=6)throw new Error('待发送附件已满，请腾出一个位置再录。');
    drafts.add(fileId);ui.attachments.push(attachment);ui.voiceMode=false;kept=true;
-   notify(outcome==='text'?(transcript?'草稿已达字数上限，录音留在待发送附件中。':'未识别到文字，录音留在待发送附件中。'):'录音留在待发送附件中。');
+   notify(outcome==='text'?(transcript?'草稿已达字数上限，录音留在待发送附件中。':(failure||'未识别到文字。')+'录音留在待发送附件中。'):'录音留在待发送附件中。');
   }finally{
    if(!kept)await files(fileId,null).catch(()=>{});
   }
@@ -97,6 +103,11 @@ export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,rende
   }
  }
  function sync(){
+  for(const [key,task] of transcribing){
+   if(!isChat()||task.session!==getState().active||resolve(key)?.attachment.voice.fileId!==task.fileId){
+    task.controller.abort();transcribing.delete(key);
+   }
+  }
   if(recorder.active&&(!isChat()||recordingSession!==getState().active))recorder.cancel();
   if(active&&(!isChat()||active.session!==getState().active||resolve(active.key)?.attachment.voice.fileId!==active.fileId))stop();
   if(busy&&pendingSession&&(!isChat()||pendingSession!==getState().active)){importRevision++;busy=false;pendingSession='';getUI().voiceBusy=false;picker.disabled=false;}
@@ -138,7 +149,9 @@ export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,rende
   }
   const live=event.target.closest('[data-live-voice]');
   if(live){
-   notify('这条语音暂未附带可播放的音频，长按可转文字。');
+   const words=live.nextElementSibling?.matches('[data-live-voice-text]')?live.nextElementSibling.textContent:'';
+   if(words&&!live.closest('.is-user'))readVoice(live,words);
+   else notify('这条语音没有可播放的原音。');
    return;
   }
   const button=event.target.closest('[data-voice-action]');if(!button)return;
@@ -208,12 +221,34 @@ export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,rende
  document.addEventListener('chenxin:media-play',event=>{if(event.detail!=='voice')audio.pause();});
  window.addEventListener('pagehide',()=>{recorder.cancel();stop();});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&recorder.active){recorder.cancel();notify('录音已取消。');}});
- function showTranscript(target){
+ async function showTranscript(target){
   if(!target?.isConnected||!app.contains(target))return;
-  const text=target.matches('[data-live-voice]')?target.nextElementSibling:target.querySelector('.voice-transcript');
-  if(!text?.matches('.voice-transcript,[data-live-voice-text]')||!text.textContent.trim()){notify('这段语音还没有对应文字，暂未接入语音识别。');return;}
+  let text=target.matches('[data-live-voice]')?target.nextElementSibling:target.querySelector('.voice-transcript');
+  if(!text?.textContent.trim()&&target.dataset.voiceKey){
+   const key=target.dataset.voiceKey,entry=resolve(key);
+   if(!entry||transcribing.has(key))return;
+   const task={session:getState().active,fileId:entry.attachment.voice.fileId,controller:new AbortController()};
+   transcribing.set(key,task);
+   try{
+    if(!speechProfile('stt').endpoint)throw new Error('请先在「设置 → 语音」配置转文字服务。');
+    const file=await files(task.fileId);
+    if(task.controller.signal.aborted)return;
+    if(!file)throw new Error('此设备缺少原音频，请先补回录音。');
+    notify('正在转文字…');
+    const words=await transcribe(file,task.controller.signal);
+    const voice=resolve(key)?.attachment.voice;
+    if(task.controller.signal.aborted||!voice||voice.fileId!==task.fileId)return;
+    const previous=voice.transcript;voice.transcript=words;
+    if(!persist()){voice.transcript=previous;return;}
+    const card=[...app.querySelectorAll('[data-voice-key]')].find(node=>node.dataset.voiceKey===key);
+    text=card?.querySelector('.voice-transcript');
+    if(text)text.textContent=words;
+   }catch(error){if(!task.controller.signal.aborted)notify(error.message||'转写失败，请重试。');return;}
+   finally{if(transcribing.get(key)===task)transcribing.delete(key);}
+  }
+  if(!text?.matches('.voice-transcript,[data-live-voice-text]')||!text.textContent.trim()){notify('这段语音没有对应文字。');return;}
   text.hidden=false;
   text.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
  }
- return {sync,showTranscript,reset(){recorder.cancel();importRevision++;busy=false;pendingSession='';picker.disabled=false;getUI().voiceBusy=false;stop();}};
+ return {sync,showTranscript,reset(){for(const task of transcribing.values())task.controller.abort();transcribing.clear();recorder.cancel();importRevision++;busy=false;pendingSession='';picker.disabled=false;getUI().voiceBusy=false;stop();}};
 }

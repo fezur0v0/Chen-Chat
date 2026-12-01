@@ -33,7 +33,7 @@ function extras() {
 }
 export function createState() {
  const id = crypto.randomUUID();
- return { version:2, active:id, theme:'light', persona:{name:'尘',prompt:''}, provider:{protocol:'openai',baseUrl:'',model:''}, plugins:[], sessions:[{id,title:'我们的日常',created:Date.now(),messages:[]}], ...extras() };
+ return { version:2, active:id, theme:'light', persona:{name:'尘',prompt:'',voiceId:''}, provider:{protocol:'openai',baseUrl:'',model:''}, plugins:[], sessions:[{id,title:'我们的日常',created:Date.now(),messages:[]}], ...extras() };
 }
 export function normalizeState(s) {
  if (![1,2].includes(s?.version) || !Array.isArray(s.sessions) || !s.sessions.length || !s.persona || !s.provider || !Array.isArray(s.plugins)) throw new Error('不是有效的尘备份');
@@ -54,7 +54,7 @@ export function normalizeState(s) {
  WIDGETS.forEach(type=>{if(!seen.has(type)) normalizedWidgets.push({type,enabled:true});});
  const worldbooks=normalizeWorldbooks(s.worldbooks),promptPresets=normalizePresets(s.promptPresets);
  return {version:2, phoneWallpaper:s.phoneWallpaper==='evening'?'evening':'black',shopping:normalizeShopping(s.shopping),takeaway:normalizeTakeaway(s.takeaway),forum:normalizeForum(s.forum), moom:normalizeMoom(s.moom), backupSettings:{dailyEnabled:s.backupSettings?.dailyEnabled!==false,keep:[3,5,10].includes(s.backupSettings?.keep)?s.backupSettings.keep:5}, gallery:normalizeGallery(s.gallery), worldbooks,promptPresets,activePromptPreset:promptPresets.some(item=>item.id===s.activePromptPreset)?s.activePromptPreset:'',music:normalizeMusic(s.music), diaryCover:normalizeDiaryCover(s.diaryCover), diaryMoods:customMoods, diaryEntries:normalizeDiaryEntries(s.diaryEntries,diaryMoods({diaryMoods:customMoods})), expressions:normalizeExpressions(s.expressions,defaults.expressions), active:ids.has(s.active)?s.active:sessions[0].id, theme:s.theme==='dark'?'dark':'light', sessions,
- persona:{name:text(s.persona.name,'尘',40)||'尘',prompt:text(s.persona.prompt)},
+ persona:{name:text(s.persona.name,'尘',40)||'尘',prompt:text(s.persona.prompt),voiceId:text(s.persona.voiceId,'',200)},
  provider:{protocol:PROVIDER_PROTOCOLS.includes(s.provider.protocol)?s.provider.protocol:'openai',baseUrl:text(s.provider.baseUrl,'',2000),model:text(s.provider.model,'',200),models:selectedModels(s.provider)},
  plugins:s.plugins.map(p=>{if(typeof p?.id!=='string'||typeof p.name!=='string'||typeof p.url!=='string')throw new Error('插件数据损坏');return {id:p.id,name:text(p.name,'',80),url:text(p.url,'',2000),type:p.type==='plugin'?'plugin':'mcp'};}),
  appearance:{accent:/^#[a-f\d]{6}$/i.test(a.accent)?a.accent:defaults.appearance.accent,wallpaper:image(a.wallpaper),splashWallpaper:image(a.splashWallpaper===undefined?a.wallpaper:a.splashWallpaper),userAvatar:image(a.userAvatar),aiAvatar:image(a.aiAvatar),blur:Number.isFinite(a.blur)?Math.min(40,Math.max(0,a.blur)):22,opacity:Number.isFinite(a.opacity)?Math.min(100,Math.max(30,a.opacity)):60},

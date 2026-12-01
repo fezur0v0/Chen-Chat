@@ -1,3 +1,4 @@
+import {speechSettings} from './speech/service.js';
 import {generationNote} from './chat-api/view.js';
 import {configuredModel} from './chat-api/context.js';
 import {providerForm,providerChoices} from './provider.js';
@@ -104,9 +105,9 @@ export function memoryEditor(memory,source='') {
 function detail(id,title,symbol,body,summary='') {return `<details id="${id}" class="settings-section glass"><summary><span class="settings-symbol">${icon(symbol)}</span><span><strong>${title}</strong>${summary?`<small>${summary}</small>`:''}</span>${icon('chevron')}</summary><div class="settings-body">${body}</div></details>`;}
 export function settings(state,backupUI={}) {
  const total=state.sessions.reduce((n,s)=>n+s.messages.length,0);
- const persona=`<form id="persona-form">${field('AI 名字','name',state.persona.name,'尘')}<label class="field"><span>角色设定</span><textarea name="prompt" rows="4" maxlength="12000" placeholder="希望的语气、性格与相处方式…">${escape(state.persona.prompt)}</textarea></label><button class="primary" type="submit">保存角色</button></form>`;
+ const persona=`<form id="persona-form">${field('AI 名字','name',state.persona.name,'尘')}<label class="field"><span>角色设定</span><textarea name="prompt" rows="4" maxlength="12000" placeholder="希望的语气、性格与相处方式…">${escape(state.persona.prompt)}</textarea></label>${field('朗读音色 ID','voiceId',state.persona.voiceId||'','填写朗读服务提供的音色 ID')}<button type="button" data-preview-voice>试听音色</button><button class="primary" type="submit">保存角色</button></form>`;
  const provider=providerForm(state.provider);
  const storage=backupPanel(state,backupUI);
  const usage=`<div class="usage-values"><div><strong>${state.sessions.length}</strong><span>本机会话</span></div><div><strong>${total}</strong><span>本机消息</span></div><div><strong>${state.memories.filter(m=>!isExpired(m)).length}</strong><span>有效记忆</span></div></div><div class="info-banner">当前尚未汇总 Token、费用或订阅额度；实际用量请查看服务商后台。</div>`;
- return `<section class="desktop-app settings-app" data-app-page="settings">${appPageHeader('系统设置',{backLabel:'返回桌面'})}<p class="desktop-app-intro">模型、数据与扩展服务。</p><div class="settings-list">${detail('persona-settings','陪伴者','person',persona)}${detail('model-settings','API 与模型','key',provider,state.provider.model?'已配置默认模型':'尚未配置')}${detail('plugins-settings','MCP 与插件','puzzle',plugins(state),'配置管理 · 未运行')}${detail('storage-settings','数据与备份','data',storage)}${detail('usage-settings','用量情况','usage',usage)}</div><p class="settings-version">尘 · v0.2 / 本机前端预览</p></section>`;
+ return `<section class="desktop-app settings-app" data-app-page="settings">${appPageHeader('系统设置',{backLabel:'返回桌面'})}<p class="desktop-app-intro">模型、数据与扩展服务。</p><div class="settings-list">${detail('persona-settings','陪伴者','person',persona)}${detail('model-settings','API 与模型','key',provider,state.provider.model?'已配置默认模型':'尚未配置')}${detail('speech-settings','语音','mic',speechSettings())}${detail('plugins-settings','MCP 与插件','puzzle',plugins(state),'配置管理 · 未运行')}${detail('storage-settings','数据与备份','data',storage)}${detail('usage-settings','用量情况','usage',usage)}</div><p class="settings-version">尘 · v0.2 / 本机前端预览</p></section>`;
 }
