@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeEndpoint,detectModels,storeCredential,credentialFor,providerForm,selectedModels,providerChoices} from '../src/provider.js';
+import {normalizeEndpoint,detectModels,saveProviderPreset,credentialFor,providerForm,selectedModels,providerChoices} from '../src/provider.js';
 import {createState,exportData,normalizeState} from '../src/store.js';
 
 test('endpoint normalization keeps custom prefixes and rejects unsafe URLs',()=>{
@@ -41,20 +41,28 @@ test('errors do not echo sensitive upstream bodies',async()=>{
  await assert.rejects(detectModels({protocol:'openai',baseUrl:''},'fake',{fetcher:async()=>({ok:true,json:async()=>({wrong:[]})})}),/不是模型列表/);
  await assert.rejects(detectModels({protocol:'openai',baseUrl:''},'fake',{fetcher:async()=>{throw new TypeError('fetch failed');}}),/CORS/);
 });
-test('credentials stay separate from exported app state and can be removed',()=>{
+test('named API presets isolate keys for the same endpoint and keep secrets outside backups',()=>{
  const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
- const state=createState();state.provider={protocol:'openai',baseUrl:'https://example.com/v1',model:'test'};
- storeCredential(state.provider,'fake-secret',true,storage);
- assert.ok([...map.values()][0].includes('fake-secret'));
- assert.equal(credentialFor(state.provider,storage).key,'fake-secret');
- assert.ok(!exportData(state).includes('fake-secret'));
- assert.deepEqual(normalizeState(state).provider,{...state.provider,models:['test']});
- storeCredential(state.provider,'',false,storage);assert.equal(map.size,0);
+ const state=createState();
+ const first={presetId:'one',name:'First',protocol:'openai',baseUrl:'https://example.com/v1',model:'test'};
+ const second={...first,presetId:'two',name:'Second'};
+ saveProviderPreset(first,'secret-one',{storage});
+ const undo=saveProviderPreset(second,'secret-two',{storage});
+ state.provider=second;
+ assert.equal(credentialFor(first,storage).key,'secret-one');
+ assert.equal(credentialFor(second,storage).key,'secret-two');
+ assert.equal(credentialFor({...first,baseUrl:'https://other.example/v1'},storage),null);
+ assert.doesNotMatch(exportData(state),/secret-one|secret-two/);
+ assert.deepEqual(normalizeState(state).provider,{...second,models:['test']});
+ undo();
+ assert.equal(credentialFor(second,storage),null);
+ assert.equal(credentialFor(first,storage).key,'secret-one');
 });
 test('provider form escapes configuration and offers manual model entry',()=>{
  const html=providerForm({protocol:'openai',baseUrl:'https://example.com',model:'"><script>'});
  assert.ok(!html.includes('<script>'));assert.ok(html.includes('data-provider-detect'));
  assert.ok(html.includes('type="password"'));assert.ok(html.includes('name="model"'));
+ assert.ok(html.includes('name="presetName"'));assert.ok(!html.includes('rememberKey'));
 });
 
 test('selected model collection migrates old defaults and round-trips through backup',()=>{
@@ -82,11 +90,17 @@ test('DeepSeek defaults to its official root models endpoint and retains explici
 test('DeepSeek configuration and selected models persist, with credentials isolated from other protocols and backups',()=>{
  const state=createState();state.provider={protocol:'deepseek',baseUrl:'https://api.deepseek.com',model:'model-a',models:['model-a','model-b']};
  const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
- storeCredential(state.provider,'fake-deepseek-key',true,storage);
+ storage.setItem('chenxin.api-credential.v1',JSON.stringify({protocol:'deepseek',baseUrl:'https://api.deepseek.com',key:'fake-deepseek-key',remember:true}));
  assert.equal(credentialFor(state.provider,storage).key,'fake-deepseek-key');
  assert.equal(credentialFor({...state.provider,protocol:'openai'},storage),null);
  assert.deepEqual(normalizeState(JSON.parse(exportData(state))).provider,state.provider);
  assert.doesNotMatch(exportData(state),/fake-deepseek-key/);
  assert.match(providerForm(state.provider),/<option value="deepseek" selected>DeepSeek<\/option>/);
- storeCredential(state.provider,'',false,storage);
+ const next={presetId:'next',name:'新预设',protocol:'openai',baseUrl:'https://example.com/v1',model:''};
+ saveProviderPreset(next,'next-key',{storage,previous:state.provider});
+ const {presets}=JSON.parse(storage.getItem('chenxin.api-credential.v1'));
+ const original=presets.find(item=>item.name==='原有配置');
+ assert.equal(credentialFor(original,storage).key,'fake-deepseek-key');
+ assert.deepEqual(original.models,['model-a','model-b']);
+ assert.equal(credentialFor(next,storage).key,'next-key');
 });

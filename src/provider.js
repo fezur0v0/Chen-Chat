@@ -3,7 +3,6 @@ import {escape} from './ui.js';
 const SECRET_KEY='chenxin.api-credential.v1';
 const defaults={openai:'https://api.openai.com/v1',deepseek:'https://api.deepseek.com',anthropic:'https://api.anthropic.com/v1',gemini:'https://generativelanguage.googleapis.com/v1beta'};
 export const PROVIDER_PROTOCOLS=Object.freeze(Object.keys(defaults));
-let volatileCredential=null;
 const modelLists=new WeakMap(),selections=new WeakMap();
 
 export function selectedModels(provider){
@@ -66,20 +65,38 @@ export function normalizeEndpoint(value,protocol='openai'){
  return url.href.replace(/\/+$/,'');
 }
 
-export function credentialFor(provider,storage=globalThis.localStorage){
+function readProviderStore(storage){
  try{
-  const item=volatileCredential||JSON.parse(storage.getItem(SECRET_KEY)||'null');
-  if(item?.protocol===provider.protocol&&item?.baseUrl===normalizeEndpoint(provider.baseUrl,provider.protocol))return item;
+  const saved=JSON.parse(storage?.getItem(SECRET_KEY)||'null');
+  if(Array.isArray(saved?.presets))return saved;
+  return {presets:[],legacy:saved};
+ }catch{return {presets:[],legacy:null};}
+}
+
+export function credentialFor(provider,storage=globalThis.localStorage){
+ const {presets,legacy}=readProviderStore(storage);
+ const preset=provider.presetId?presets.find(item=>item.presetId===provider.presetId):legacy;
+ try{
+  if(preset?.protocol===provider.protocol&&preset.baseUrl===normalizeEndpoint(provider.baseUrl,provider.protocol))return {key:preset.key};
  }catch{}
  return null;
 }
 
-export function storeCredential(provider,key,remember,storage=globalThis.localStorage){
- const item={protocol:provider.protocol,baseUrl:normalizeEndpoint(provider.baseUrl,provider.protocol),key};
- // Credentials live separately from app state and are never part of backups.
- if(remember)storage.setItem(SECRET_KEY,JSON.stringify({...item,remember:true}));
- else storage.removeItem(SECRET_KEY);
- volatileCredential={...item,remember};
+// The preset library includes credentials and stays outside app state and backups.
+export function saveProviderPreset(provider,key,{storage=globalThis.localStorage,previous}={}){
+ const before=storage.getItem(SECRET_KEY);
+ const collection=readProviderStore(storage);
+ const presets=collection.presets.filter(item=>item.presetId!==provider.presetId);
+ if(previous&&!previous.presetId&&(previous.model||credentialFor(previous,storage)?.key)){
+  presets.push({...previous,presetId:crypto.randomUUID(),name:previous.name||'原有配置',
+   baseUrl:normalizeEndpoint(previous.baseUrl,previous.protocol),key:credentialFor(previous,storage)?.key||''});
+ }
+ const preset={...provider,baseUrl:normalizeEndpoint(provider.baseUrl,provider.protocol),key};
+ const index=collection.presets.findIndex(item=>item.presetId===preset.presetId);
+ if(index<0)presets.push(preset);
+ else presets.splice(index,0,preset);
+ storage.setItem(SECRET_KEY,JSON.stringify({presets,legacy:collection.legacy}));
+ return ()=>{if(before==null)storage.removeItem(SECRET_KEY);else storage.setItem(SECRET_KEY,before);};
 }
 
 export async function detectModels(provider,key,{fetcher=globalThis.fetch,signal}={}){
@@ -113,28 +130,68 @@ export async function detectModels(provider,key,{fetcher=globalThis.fetch,signal
  }
 }
 
-export function providerForm(provider){
- const credential=credentialFor(provider);
- return `<form id="provider-form">
- <label class="field"><span>接口类型</span><select name="protocol">${Object.entries({openai:'OpenAI 兼容',deepseek:'DeepSeek',anthropic:'Anthropic',gemini:'Google Gemini'}).map(([id,name])=>`<option value="${id}" ${provider.protocol===id?'selected':''}>${name}</option>`).join('')}</select></label>
- <label class="field"><span>API 基础地址</span><input type="url" name="baseUrl" value="${escape(provider.baseUrl)}" placeholder="${escape(defaults[provider.protocol]||defaults.openai)}" autocomplete="off"></label>
+export function providerForm(provider,{draft=false}={}){
+ const {presets}=readProviderStore(globalThis.localStorage);
+ const known=presets.some(item=>item.presetId===provider.presetId);
+ const savedCredential=credentialFor(provider);
+ const hasConfig=Boolean(provider.model||savedCredential?.key);
+ const activeName=provider.name||(hasConfig?'原有配置':'尚未配置');
+ const editing=draft?{protocol:'openai',baseUrl:'',model:''}:provider;
+ const credential=draft?null:savedCredential;
+ return `<div data-provider-panel>
+ <div class="provider-preset-controls">
+  <label class="field"><span>当前 API 预设</span><select data-provider-preset>
+   ${known?'':`<option value="" selected>${escape(activeName)}</option>`}
+   ${presets.map(item=>`<option value="${escape(item.presetId)}" ${item.presetId===provider.presetId?'selected':''}>${escape(item.name)}</option>`).join('')}
+  </select></label>
+  <button type="button" data-provider-new>＋ 新建预设</button>
+ </div>
+ <form id="provider-form" data-preset-id="${escape(editing.presetId||'')}" data-draft="${draft}">
+ ${draft?'<h3 class="provider-preset-title">新建 API 预设</h3>':''}
+ <label class="field"><span>预设名称</span><input name="presetName" maxlength="60" value="${escape(editing.name||(!draft&&hasConfig?'原有配置':''))}" placeholder="例如 日常聊天"></label>
+ <label class="field"><span>接口类型</span><select name="protocol">${Object.entries({openai:'OpenAI 兼容',deepseek:'DeepSeek',anthropic:'Anthropic',gemini:'Google Gemini'}).map(([id,name])=>`<option value="${id}" ${editing.protocol===id?'selected':''}>${name}</option>`).join('')}</select></label>
+ <label class="field"><span>API 基础地址</span><input type="url" name="baseUrl" value="${escape(editing.baseUrl)}" placeholder="${escape(defaults[editing.protocol]||defaults.openai)}" autocomplete="off"></label>
  <label class="field"><span>API 密钥</span><input type="password" name="apiKey" value="${escape(credential?.key||'')}" autocomplete="off" spellcheck="false"></label>
- <label class="provider-remember"><input type="checkbox" name="rememberKey" ${credential?.remember?'checked':''}><span>在此设备记住密钥</span></label>
- <p class="hint">默认仅本次打开使用；勾选后保存在此设备，未加密，不会随聊天备份导出。只向你填写的服务地址发送密钥。</p>
  <button type="button" class="primary" data-provider-detect>检测模型列表</button>
  <p class="hint" role="status" aria-live="polite" data-provider-status>检测只读取模型列表，不发送聊天内容；不代表每个模型都能生成回复。</p>
- <button type="button" class="provider-model-trigger" data-provider-picker data-selected-models="${escape(JSON.stringify(selectedModels(provider)))}" aria-haspopup="dialog"><span><strong>常用模型</strong><small data-provider-selection>${selectedModels(provider).length?`已选择 ${selectedModels(provider).length} 个常用模型`:'点击选择，可多选'}</small></span><span aria-hidden="true">＋</span></button>
- <label class="field"><span>默认模型 ID</span><input name="model" maxlength="200" value="${escape(provider.model)}" placeholder="在弹窗中指定，或手动填写" autocomplete="off"></label>
+ <button type="button" class="provider-model-trigger" data-provider-picker data-selected-models="${escape(JSON.stringify(selectedModels(editing)))}" aria-haspopup="dialog"><span><strong>常用模型</strong><small data-provider-selection>${selectedModels(editing).length?`已选择 ${selectedModels(editing).length} 个常用模型`:'点击选择，可多选'}</small></span><span aria-hidden="true">＋</span></button>
+ <label class="field"><span>默认模型 ID</span><input name="model" maxlength="200" value="${escape(editing.model)}" placeholder="在弹窗中指定，或手动填写" autocomplete="off"></label>
  <p class="hint">使用中转站时请选择它要求的接口类型，例如 OpenAI 兼容，而不是按模型品牌选择。</p>
- <button class="primary" type="submit">保存配置</button>
- <p class="hint">发送对话时会向所选服务提交当前对话上下文，按服务商规则计费。可以在对话中停止等待或手动重试。</p></form>`;
+ <div class="provider-preset-actions">${draft?'<button type="button" data-provider-cancel>取消新建</button>':''}<button class="primary" type="submit">保存预设</button></div>
+ <p class="hint">发送对话时会向所选服务提交当前对话上下文，按服务商规则计费。可以在对话中停止等待或手动重试。</p></form></div>`;
 }
 
 export function bindProvider(root,{getState,persist,notify}){
  let active=null;
  const status=(form,message)=>{const el=form.querySelector('[data-provider-status]');if(el)el.textContent=message;};
+ function refresh(panel,{draft=false,focus}={}){
+  active?.abort();
+  const template=document.createElement('template');
+  template.innerHTML=providerForm(getState().provider,{draft});
+  const next=template.content.firstElementChild;
+  panel.replaceWith(next);
+  const summary=next.closest('#model-settings')?.querySelector(':scope > summary small');
+  if(summary)summary.textContent=getState().provider.name||(getState().provider.model?'已配置默认模型':'尚未配置');
+  if(focus)next.querySelector(focus)?.focus({preventScroll:true});
+ }
+ function activate(provider){
+  const state=getState(),previous=state.provider;
+  state.provider=provider;
+  if(persist())return true;
+  state.provider=previous;
+  return false;
+ }
  root.addEventListener('change',event=>{
-  const select=event.target;if(!select.matches('#provider-form select[name=protocol]')||select.disabled)return;
+  const select=event.target;
+  if(select.matches('[data-provider-preset]')){
+   const picked=readProviderStore(globalThis.localStorage).presets.find(item=>item.presetId===select.value);
+   if(!picked)return;
+   const {key,...provider}=picked;
+   if(activate(provider))notify('已切换 API 预设。');
+   refresh(select.closest('[data-provider-panel]'),{focus:'[data-provider-preset]'});
+   return;
+  }
+  if(!select.matches('#provider-form select[name=protocol]')||select.disabled)return;
   const form=select.form,protocol=select.value;if(!PROVIDER_PROTOCOLS.includes(protocol))return;
   active?.abort();
   const current=form.elements.baseUrl.value.trim().replace(/\/+$/,'');
@@ -144,29 +201,38 @@ export function bindProvider(root,{getState,persist,notify}){
   modelLists.delete(form);selections.set(form,[]);form.elements.model.value='';
   const picker=form.querySelector('[data-provider-picker]');picker.dataset.selectedModels='[]';
   form.querySelector('[data-provider-selection]').textContent='点击选择，可多选';
-  const credential=credentialFor({protocol,baseUrl:form.elements.baseUrl.value});
-  form.elements.apiKey.value=credential?.key||'';form.elements.rememberKey.checked=credential?.remember===true;
+  form.elements.apiKey.value='';
   status(form,'接口类型已切换，请填写对应密钥，再检测或手动选择模型；保存前原配置保持不变。');
  });
  const read=form=>{
   const data=new FormData(form),protocol=String(data.get('protocol'));
   const model=String(data.get('model')).trim(),models=selectedModels({model,models:selections.get(form)||JSON.parse(form.querySelector('[data-provider-picker]').dataset.selectedModels)});
-  return {provider:{protocol,baseUrl:normalizeEndpoint(String(data.get('baseUrl')),protocol),model,models},key:String(data.get('apiKey')).trim(),remember:data.has('rememberKey')};
+  return {provider:{protocol,baseUrl:normalizeEndpoint(String(data.get('baseUrl')),protocol),model,models},key:String(data.get('apiKey')).trim()};
  };
  root.addEventListener('submit',event=>{
   const form=event.target;if(form.id!=='provider-form')return;
   event.preventDefault();event.stopImmediatePropagation();
   try{
-   const {provider,key,remember}=read(form);
-   if(!provider.model)throw new Error('请选择或手动填写默认模型 ID。');
-   const state=getState(),previous=state.provider;
-   state.provider=provider;if(!persist()){state.provider=previous;return;}
-   storeCredential(provider,key,remember);
-   form.elements.baseUrl.value=provider.baseUrl;
-   status(form,'配置已保存。密钥不会包含在聊天备份中。');notify('API 配置已保存。');
+   const {provider,key}=read(form);
+   const name=form.elements.presetName.value.trim();
+   if(!name)throw new Error('请填写预设名称。');
+   provider.name=name;
+   provider.presetId=form.dataset.presetId||crypto.randomUUID();
+   const current=getState().provider;
+   const previous=!form.dataset.presetId&&form.dataset.draft==='true'?current:undefined;
+   const undo=saveProviderPreset(provider,key,{previous});
+   if(!activate(provider)){undo();return;}
+   refresh(form.closest('[data-provider-panel]'),{focus:'[data-provider-preset]'});
+   notify('API 预设已保存并启用。');
   }catch(error){status(form,error.message);}
  },true);
  root.addEventListener('click',async event=>{
+  const newPreset=event.target.closest('[data-provider-new],[data-provider-cancel]');
+  if(newPreset){
+   const draft=newPreset.hasAttribute('data-provider-new');
+   refresh(newPreset.closest('[data-provider-panel]'),{draft,focus:draft?'[name=presetName]':'[data-provider-new]'});
+   return;
+  }
   const picker=event.target.closest('[data-provider-picker]');
   if(picker){const form=picker.closest('form');if(!selections.has(form))selections.set(form,JSON.parse(picker.dataset.selectedModels));openModelPicker(form);return;}
   const button=event.target.closest('[data-provider-detect]');if(!button)return;
