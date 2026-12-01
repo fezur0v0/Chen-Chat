@@ -1,0 +1,67 @@
+.speech-supplier-group{display:grid;gap:8px;margin-bottom:20px;min-width:0}
+.speech-supplier-group:first-child{padding-top:14px}
+.speech-supplier-group h3{font-size:14px;margin:0 0 2px}
+.speech-card-wrap,.speech-add{
+ position:relative;
+ min-width:0;
+ border:1px solid var(--hairline);
+ border-radius:15px;
+ background:rgb(var(--glass-tint) / .38);
+}
+.speech-card-wrap:has(>.speech-choice[aria-pressed=true]){
+ border-color:color-mix(in srgb,var(--accent) 70%,var(--hairline));
+ background:rgb(var(--tint) / .07);
+}
+.speech-choice{
+ display:flex;
+ align-items:center;
+ gap:9px;
+ min-height:46px;
+ padding:8px 12px;
+ width:100%;
+ text-align:left;
+ font-size:13px;
+}
+.speech-card-wrap>.speech-choice{width:calc(100% - 74px)}
+.speech-choice-label{min-width:0;overflow-wrap:anywhere}
+.speech-choice-mark{
+ display:grid;
+ place-items:center;
+ flex:0 0 18px;
+ height:18px;
+ border:1px solid color-mix(in srgb,var(--ink) 28%,transparent);
+ border-radius:50%;
+}
+.speech-choice-mark svg{visibility:hidden;width:12px;height:12px}
+.speech-choice[aria-pressed=true] .speech-choice-mark{
+ color:var(--accent-ink,var(--solid));
+ background:var(--accent);
+ border-color:var(--accent);
+}
+.speech-choice[aria-pressed=true] .speech-choice-mark svg{visibility:visible}
+.speech-active-label{color:var(--muted);white-space:nowrap;font-size:10px}
+.speech-card>summary,.speech-add>summary{
+ min-height:44px;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ gap:5px;
+ list-style:none;
+ cursor:pointer;
+ font-size:12px;
+}
+.speech-card>summary::-webkit-details-marker,.speech-add>summary::-webkit-details-marker{display:none}
+.speech-card>summary{position:absolute;right:0;top:0;width:74px;color:var(--muted)}
+.speech-card>summary svg,.speech-add>summary svg{width:14px;height:14px}
+.speech-card:not([open]) .speech-close-label,.speech-card[open] .speech-open-label{display:none}
+.settings-section[open] .speech-card>summary>svg,.settings-section[open] .speech-add>summary>svg{transform:none}
+.settings-section[open] .speech-card[open]>summary>svg{transform:rotate(-90deg)}
+.speech-add{border-style:dashed}
+.speech-add>summary{justify-content:flex-start;padding:0 12px}
+.speech-preset-form{padding:2px 12px 12px;border-top:1px solid var(--hairline)}
+.speech-preset-form .field input,.speech-preset-form .field select{min-width:0}
+.speech-preset-actions,.persona-speech{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.speech-preset-actions{justify-content:flex-end;margin-top:12px}
+.speech-remove,.persona-speech button{min-height:44px;padding:0 8px;font-size:12px}
+.persona-speech{margin-bottom:10px}
+.persona-speech>span{font-size:12px;color:var(--muted);overflow-wrap:anywhere}

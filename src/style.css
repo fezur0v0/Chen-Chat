@@ -1,4 +1,5 @@
 @import './chat-api/style.css';
+@import './speech/style.css';
 @import './apps/style.css';
 @import './apps/diary/note.css';
 @import './drawer.css';

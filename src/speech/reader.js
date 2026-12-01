@@ -1,3 +1,4 @@
+import {speechProfile,speechPresetVoice} from './profiles.js';
 import {synthesize} from './service.js';
 import {splitLiveReply} from '../chat-content/live.js';
 import {splitMoomContent} from '../apps/moom/message.js';
@@ -23,7 +24,7 @@ export function createReader(notify){
   const chunk=run.chunks.shift();
   if(!chunk){stop();return;}
   try{
-   const blob=await synthesize(chunk,run.voice,run.controller.signal);
+   const blob=await synthesize(chunk,run.voice,run.controller.signal,run.profile);
    if(current!==run)return;
    if(url)URL.revokeObjectURL(url);
    url=URL.createObjectURL(blob);audio.src=url;await audio.play();
@@ -31,12 +32,13 @@ export function createReader(notify){
    if(current===run){stop();notify(error.message||'朗读失败，请重试。');}
   }
  }
- async function toggle(id,text,voice){
+ async function toggle(id,text,legacyVoice){
   const wasReading=matches(id);
   stop();
   if(wasReading||!text.trim())return;
   const chunks=text.match(/[\s\S]{1,800}(?:[。！？.!?\n]|$)|[\s\S]{1,800}/gu);
-  current={id,controller:new AbortController(),chunks,voice};
+  const profile=speechProfile('tts');
+  current={id,controller:new AbortController(),chunks,profile,voice:speechPresetVoice(profile,legacyVoice)};
   document.dispatchEvent(new CustomEvent('chenxin:media-play',{detail:'role-reading'}));
   notify('正在生成朗读…');
   await next(current);

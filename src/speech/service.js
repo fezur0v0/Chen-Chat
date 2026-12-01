@@ -1,35 +1,5 @@
-import {escape} from '../ui.js';
-
-const storageKey='chenxin.speech.services.v1';
-const labels={stt:'语音转文字',tts:'角色朗读'};
-
-export function speechProfile(kind){
- try{return JSON.parse(globalThis.localStorage.getItem(storageKey)||'{}')[kind]||{};}catch{return {};}
-}
-
-export function speechSettings(){
- return Object.entries(labels).map(([kind,label])=>{
-  const {endpoint='',model='',key=''}=speechProfile(kind);
-  const path=kind==='stt'?'transcriptions':'speech';
-  return `<form data-speech-service="${kind}"><h3>${label}</h3><p class="hint">使用兼容 /audio/${path} 的服务。配置与密钥仅保存在本设备。</p>
-   <label class="field"><span>完整接口地址</span><input type="url" name="endpoint" value="${escape(endpoint)}" placeholder="https://…/v1/audio/${path}"></label>
-   <label class="field"><span>模型 ID</span><input name="model" maxlength="200" value="${escape(model)}" placeholder="填写服务商的模型 ID"></label>
-   <label class="field"><span>API 密钥</span><input type="password" name="key" autocomplete="off" value="${escape(key)}"></label>
-   <button type="submit" class="primary">保存${label}设置</button></form>`;
- }).join('');
-}
-
-export function saveSpeechProfile(kind,values){
- const endpoint=values.endpoint.trim(),model=values.model.trim(),key=values.key.trim();
- if(endpoint||model||key){
-  let url;try{url=new URL(endpoint);}catch{}
-  if(url?.protocol!=='https:'||url.username||url.password||url.hash||url.search)throw new Error('请填写完整的 HTTPS 接口地址。');
-  if(!model)throw new Error('请填写语音模型 ID。');
- }
- const profiles={stt:speechProfile('stt'),tts:speechProfile('tts')};
- profiles[kind]={endpoint,model,key};
- try{localStorage.setItem(storageKey,JSON.stringify(profiles));}catch{throw new Error('本机存储不可用，语音设置未保存。');}
-}
+import {speechLabels,speechProfile} from './profiles.js';
+export {speechProfile} from './profiles.js';
 
 function toBase64(blob){
  return new Promise((resolve,reject)=>{
@@ -40,9 +10,8 @@ function toBase64(blob){
  });
 }
 
-async function request(kind,makeBody,signal){
- const {endpoint,model,key}=speechProfile(kind);
- if(!endpoint||!model)throw new Error(`请先在「设置 → 语音」配置${labels[kind]}服务。`);
+async function request(kind,makeBody,signal,{endpoint,model,key}=speechProfile(kind)){
+ if(!endpoint||!model)throw new Error(`请先在「设置 → 语音」配置${speechLabels[kind]}服务。`);
  const headers=key?{Authorization:`Bearer ${key}`}:{};
  const body=makeBody(model);
  const multipart=body instanceof FormData;
@@ -81,7 +50,7 @@ async function request(kind,makeBody,signal){
    throw new Error('语音服务请求失败，请检查网络、接口格式及服务的跨域设置。');
   }finally{clearTimeout(timeout);signal?.removeEventListener('abort',cancel);}
  }
- if(status<200||status>=300)throw new Error(`${labels[kind]}请求失败（HTTP ${status}），请检查接口、模型与密钥。`);
+ if(status<200||status>=300)throw new Error(`${speechLabels[kind]}请求失败（HTTP ${status}），请检查接口、模型与密钥。`);
  return result;
 }
 
@@ -98,9 +67,10 @@ export async function transcribe(file,signal){
  return result.text.trim();
 }
 
-export async function synthesize(text,voice,signal){
- if(!voice?.trim())throw new Error('请在「设置 → 陪伴者」填写角色音色 ID。');
- const audio=await request('tts',model=>({model,input:text,voice:voice.trim(),response_format:'mp3'}),signal);
+export async function synthesize(text,voice,signal,profile=speechProfile('tts')){
+ if(!profile.endpoint)throw new Error('请先在「设置 → 语音」选择朗读预设。');
+ if(!voice?.trim())throw new Error('请在当前朗读预设中填写音色 ID。');
+ const audio=await request('tts',model=>({model,input:text,voice:voice.trim(),response_format:'mp3'}),signal,profile);
  if(!audio.size||/json|text\//i.test(audio.type))throw new Error('朗读服务未返回可播放的音频。');
  return audio;
 }
