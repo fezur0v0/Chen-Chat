@@ -4,7 +4,7 @@ import {createTakeawayApp} from './apps/takeaway/controller.js';
 import {bindAndroidBack} from './system-back.js';
 import {createChatGeneration} from './chat-api/controller.js';
 import {bindSpeechSettings} from './speech/settings.js';
-import {speechProfile,speechPresetVoice} from './speech/profiles.js';
+import {bindPersonaVoice} from './speech/persona.js';
 import {createReader,spokenReply} from './speech/reader.js';
 import {bindProvider} from './provider.js';
 import {createSidebarItemMenu} from './sidebar-menu/controller.js';
@@ -88,12 +88,13 @@ function insertTranscript(text){
 }
 function saveNotice(text){if(persist())notify(text);}
 bindProvider(app,{getState:()=>state,persist,notify});
+const personaVoice=bindPersonaVoice(app,{getVoice:()=>state.persona.voiceId,reader,notify});
 bindSpeechSettings(app,{
  getVoice:()=>state.persona.voiceId,notify,
- onChange(){
+ onChange(kind){
+  if(kind!=='tts')return;
   reader.stop();
-  const label=app.querySelector('[data-current-voice]');
-  if(label)label.textContent=speechPresetVoice(speechProfile('tts'),state.persona.voiceId)||'未设置朗读音色';
+  personaVoice.sync();
  },
 });
 function applyAppearance(){const root=document.documentElement,a=state.appearance;root.dataset.theme=state.theme;root.style.setProperty('--accent',a.accent);const rgb=a.accent.slice(1).match(/../g).map(c=>parseInt(c,16));root.style.setProperty('--tint',rgb.join(' '));const luminance=rgb.map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);root.style.setProperty('--accent-ink',luminance>.179?'#000000':'#ffffff');root.style.setProperty('--glass-alpha',a.opacity/100);root.style.setProperty('--glass-blur',`${a.blur}px`);root.style.setProperty('--wall-image',a.wallpaper?`url("${a.wallpaper}")`:'none');root.style.setProperty('--splash-image',a.splashWallpaper?`url("${a.splashWallpaper}")`:'none');root.dataset.wallpaper=String(Boolean(a.wallpaper));document.querySelector('meta[name=theme-color]').content=state.theme==='dark'?'#0c0d11':'#eceef3';}
@@ -251,10 +252,6 @@ app.addEventListener('click',event=>{
  catch(error){state=snapshot;notify(error.message);}
 });
 sidebarDialog.addEventListener('click',e=>{if(e.target===sidebarDialog){const r=sidebarDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)sidebarDialog.close();}else handleAction(e);});
-app.addEventListener('click',e=>{
- if(!e.target.closest('[data-preview-voice]'))return;
- void reader.toggle('preview','今天也想听听你的声音。',state.persona.voiceId);
-});
 app.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target,data=Object.fromEntries(new FormData(form));
  if(form.id==='compose'){

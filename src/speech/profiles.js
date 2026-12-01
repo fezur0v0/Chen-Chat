@@ -1,5 +1,8 @@
 export const speechLabels = {stt:'语音转文字', tts:'角色朗读'};
 
+export const elevenLabsOrigin='https://api.elevenlabs.io';
+export const elevenLabsModel='eleven_v4';
+
 const storageKey = 'chenxin.speech.services.v1';
 
 function read(){
@@ -30,13 +33,21 @@ export function saveSpeechPreset(kind,id,values){
  const group=speechPresets(kind);
  const current=group.presets.find(preset=>preset.id===id);
  if(id&&!current)throw new Error('此预设已被移除，请重新打开设置。');
- const name=values.name.trim(),endpoint=values.endpoint.trim(),model=values.model.trim(),key=values.key.trim();
+ const elevenLabs=kind==='tts'&&values.provider==='elevenlabs';
+ const name=values.name.trim(),key=values.key.trim();
+ const endpoint=elevenLabs?elevenLabsOrigin+'/v1/text-to-speech':values.endpoint.trim();
+ const model=elevenLabs?elevenLabsModel:values.model.trim();
+ if(elevenLabs&&!key)throw new Error('请填写 ElevenLabs API Key。');
  if(!name)throw new Error('请填写预设名称。');
  let url;try{url=new URL(endpoint);}catch{}
  if(url?.protocol!=='https:'||url.username||url.password||url.hash||url.search)throw new Error('请填写完整的 HTTPS 接口地址。');
  if(!model)throw new Error('请填写语音模型 ID。');
  const preset={id:current?.id||crypto.randomUUID(),name,endpoint,model,key};
- if(kind==='tts')preset.voiceId=values.voiceId.trim();
+ if(elevenLabs){
+  preset.provider='elevenlabs';
+  preset.voiceId=current?.voiceId||'';
+  preset.voiceName=current?.voiceName||'';
+ }else if(kind==='tts')preset.voiceId=values.voiceId.trim();
  if(current)group.presets[group.presets.indexOf(current)]=preset;
  else{
   if(!group.presets.length)group.selected=preset.id;
@@ -59,6 +70,15 @@ export function removeSpeechPreset(kind,id){
  group.presets=group.presets.filter(preset=>preset.id!==id);
  if(group.selected===id)group.selected='';
  write(kind,group);
+}
+
+export function saveElevenLabsVoice(id,voiceId,voiceName){
+ const group=speechPresets('tts');
+ const preset=group.presets.find(item=>item.id===id&&item.provider==='elevenlabs');
+ if(!preset||group.selected!==id)throw new Error('朗读预设已切换，请重新选择音色。');
+ preset.voiceId=voiceId.trim().slice(0,200);
+ preset.voiceName=voiceName.trim().slice(0,200);
+ write('tts',group);
 }
 
 export function speechPresetVoice(preset,legacyVoice=''){

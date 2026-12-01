@@ -1,9 +1,10 @@
 import {escape} from '../ui.js';
 import {icon} from '../icons.js';
-import {removeSpeechPreset,saveSpeechPreset,selectSpeechPreset,speechLabels,speechPresetVoice,speechPresets} from './profiles.js';
+import {elevenLabsModel,elevenLabsOrigin,removeSpeechPreset,saveSpeechPreset,selectSpeechPreset,speechLabels,speechPresetVoice,speechPresets} from './profiles.js';
 
 const templates={
- tts:[{name:'OpenAI',endpoint:'https://api.openai.com/v1/audio/speech',model:'gpt-4o-mini-tts',voiceId:'alloy'}],
+ tts:[{name:'ElevenLabs · Eleven v4',provider:'elevenlabs',endpoint:elevenLabsOrigin+'/v1/text-to-speech',model:elevenLabsModel},
+  {name:'OpenAI',endpoint:'https://api.openai.com/v1/audio/speech',model:'gpt-4o-mini-tts',voiceId:'alloy'}],
  stt:[
   {name:'OpenAI',endpoint:'https://api.openai.com/v1/audio/transcriptions',model:'gpt-4o-mini-transcribe'},
   {name:'Groq',endpoint:'https://api.groq.com/openai/v1/audio/transcriptions',model:'whisper-large-v3-turbo'},
@@ -11,16 +12,18 @@ const templates={
 };
 
 function presetForm(kind,preset){
- const {id='',name='',endpoint='',model='',key='',voiceId=''}=preset;
+ const {id='',name='',endpoint='',model='',key='',voiceId='',provider=''}=preset;
  const path=kind==='tts'?'speech':'transcriptions';
  const choices=templates[kind].map(({name},index)=>'<option value="'+index+'">'+name+'</option>').join('');
- return `<form data-speech-preset="${escape(id)}" class="speech-preset-form">
+ return `<form data-speech-preset="${escape(id)}" class="speech-preset-form" data-provider="${escape(provider)}">
+  <input type="hidden" name="provider" value="${escape(provider)}">
   ${id?'':`<label class="field"><span>供应商模板</span><select data-speech-template><option value="">自定义兼容接口</option>${choices}</select></label>`}
-  <label class="field"><span>预设名称</span><input name="name" value="${escape(name)}" maxlength="60" required></label>
-  <label class="field"><span>完整接口地址</span><input type="url" name="endpoint" value="${escape(endpoint)}" placeholder="https://…/v1/audio/${path}" maxlength="2000" required></label>
-  <label class="field"><span>模型 ID</span><input name="model" maxlength="200" value="${escape(model)}" required></label>
+  <div class="speech-elevenlabs-hint"><p class="hint">模型已设为 Eleven v4。保存并选中后，到「陪伴者」选择音色。</p></div>
+  <label class="field speech-advanced-field"><span>预设名称</span><input name="name" value="${escape(name)}" maxlength="60" required></label>
+  <label class="field speech-advanced-field"><span>完整接口地址</span><input type="url" name="endpoint" value="${escape(endpoint)}" placeholder="https://…/v1/audio/${path}" maxlength="2000" required></label>
+  <label class="field speech-advanced-field"><span>模型 ID</span><input name="model" maxlength="200" value="${escape(model)}" required></label>
   <label class="field"><span>API 密钥</span><input type="password" name="key" autocomplete="off" value="${escape(key)}"></label>
-  ${kind==='tts'?`<label class="field"><span>音色 ID（Voice ID）</span><input name="voiceId" maxlength="200" value="${escape(voiceId)}" placeholder="填写此供应商的音色 ID"></label>`:''}
+  ${kind==='tts'?`<label class="field speech-advanced-field"><span>音色 ID（Voice ID）</span><input name="voiceId" maxlength="200" value="${escape(voiceId)}" placeholder="填写此供应商的音色 ID"></label>`:''}
   <div class="speech-preset-actions">${id?`<button type="button" class="speech-remove" data-remove-speech="${escape(id)}">移除预设</button>`:''}<button class="primary" type="submit">保存预设</button></div>
  </form>`;
 }
@@ -57,15 +60,17 @@ export function bindSpeechSettings(app,{getVoice,notify,onChange}){
   const next=template.content.firstElementChild;
   panel.replaceWith(next);
   if(focus)next.querySelector(focus)?.focus({preventScroll:true});
-  onChange();
+  onChange(kind);
  }
  app.addEventListener('change',event=>{
   const select=event.target;
-  if(!select.matches('[data-speech-template]')||select.value==='')return;
+  if(!select.matches('[data-speech-template]'))return;
   const form=select.form,kind=form.closest('[data-speech-kind]').dataset.speechKind;
-  const template=templates[kind][Number(select.value)];
-  // Leave a custom key out of the form when applying another provider's template.
-  form.elements.key.value='';
+  const selected=select.value;
+  const template=selected===''?{}:templates[kind][Number(selected)];
+  form.reset();
+  select.value=selected;
+  form.dataset.provider=template.provider||'';
   for(const [name,value] of Object.entries(template))form.elements[name].value=value;
  });
  app.addEventListener('click',event=>{
@@ -82,7 +87,7 @@ export function bindSpeechSettings(app,{getVoice,notify,onChange}){
      button.setAttribute('aria-pressed',String(active));
      button.querySelector('.speech-active-label').hidden=!active;
     }
-    onChange();
+    onChange(kind);
    }else if(confirm('移除这个语音预设及其保存的密钥？')){
     removeSpeechPreset(kind,remove.dataset.removeSpeech);
     refresh(panel,{},'.speech-add summary');

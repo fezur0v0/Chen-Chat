@@ -32,12 +32,11 @@ export function createReader(notify){
    if(current===run){stop();notify(error.message||'朗读失败，请重试。');}
   }
  }
- async function toggle(id,text,legacyVoice){
+ async function toggle(id,text,legacyVoice,profile=speechProfile('tts')){
   const wasReading=matches(id);
   stop();
   if(wasReading||!text.trim())return;
   const chunks=text.match(/[\s\S]{1,800}(?:[。！？.!?\n]|$)|[\s\S]{1,800}/gu);
-  const profile=speechProfile('tts');
   current={id,controller:new AbortController(),chunks,profile,voice:speechPresetVoice(profile,legacyVoice)};
   document.dispatchEvent(new CustomEvent('chenxin:media-play',{detail:'role-reading'}));
   notify('正在生成朗读…');

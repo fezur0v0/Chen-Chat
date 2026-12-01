@@ -1,5 +1,5 @@
 import {speechSettings} from './speech/settings.js';
-import {speechProfile,speechPresetVoice} from './speech/profiles.js';
+import {personaVoiceSettings} from './speech/persona.js';
 import {generationNote} from './chat-api/view.js';
 import {configuredModel} from './chat-api/context.js';
 import {providerForm,providerChoices} from './provider.js';
@@ -106,8 +106,7 @@ export function memoryEditor(memory,source='') {
 function detail(id,title,symbol,body,summary='') {return `<details id="${id}" class="settings-section glass"><summary><span class="settings-symbol">${icon(symbol)}</span><span><strong>${title}</strong>${summary?`<small>${summary}</small>`:''}</span>${icon('chevron')}</summary><div class="settings-body">${body}</div></details>`;}
 export function settings(state,backupUI={}) {
  const total=state.sessions.reduce((n,s)=>n+s.messages.length,0);
- const voiceId=speechPresetVoice(speechProfile('tts'),state.persona.voiceId);
- const persona=`<form id="persona-form">${field('AI 名字','name',state.persona.name,'尘')}<label class="field"><span>角色设定</span><textarea name="prompt" rows="4" maxlength="12000" placeholder="希望的语气、性格与相处方式…">${escape(state.persona.prompt)}</textarea></label><div class="persona-speech"><span data-current-voice>${voiceId?escape(voiceId):'未设置朗读音色'}</span><button type="button" data-preview-voice>试听音色</button><button type="button" data-action="configure-speech">配置音色</button></div><button class="primary" type="submit">保存角色</button></form>`;
+ const persona=`<form id="persona-form">${field('AI 名字','name',state.persona.name,'尘')}<label class="field"><span>角色设定</span><textarea name="prompt" rows="4" maxlength="12000" placeholder="希望的语气、性格与相处方式…">${escape(state.persona.prompt)}</textarea></label><div data-persona-voice>${personaVoiceSettings(state.persona.voiceId)}</div><button class="primary" type="submit">保存角色</button></form>`;
  const provider=providerForm(state.provider);
  const storage=backupPanel(state,backupUI);
  const usage=`<div class="usage-values"><div><strong>${state.sessions.length}</strong><span>本机会话</span></div><div><strong>${total}</strong><span>本机消息</span></div><div><strong>${state.memories.filter(m=>!isExpired(m)).length}</strong><span>有效记忆</span></div></div><div class="info-banner">当前尚未汇总 Token、费用或订阅额度；实际用量请查看服务商后台。</div>`;
