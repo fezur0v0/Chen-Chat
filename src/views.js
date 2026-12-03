@@ -110,13 +110,13 @@ export function personaSettings(state,backAction) {
  return `<section class="desktop-app" data-app-page="persona">${appPageHeader('角色资料',{backAction,backLabel:backAction==='app-archives'?'返回档案':'返回对话'})}<div class="settings-list"><section class="settings-section glass"><div class="settings-body">${persona}</div></section></div></section>`;
 }
 const settingsGroups=[
- ['API',[['model-settings','API 预设','key']]],
+ ['API',[['model-settings','API 预设','key','接口 密钥 key']]],
  ['功能连接',[
   ['chat-settings','对话','chat'],
-  ['image-settings','图片生成','image'],
-  ['embedding-settings','向量记忆','data'],
-  ['speech-settings','角色朗读','voice-mode'],
-  ['stt-settings','语音转文字','mic'],
+  ['image-settings','图片生成','image','生图 绘图'],
+  ['embedding-settings','向量记忆','data','embedding'],
+  ['speech-settings','角色朗读','voice-mode','音色 elevenlabs tts'],
+  ['stt-settings','语音转文字','mic','转写 stt'],
   ['plugins-settings','MCP 与插件','puzzle'],
  ]],
  ['数据',[
@@ -143,6 +143,6 @@ export function settings(state,backupUI={},section=''){
  if(entry){
   return `<section class="desktop-app settings-app" data-app-page="settings">${appPageHeader(entry[1],{backAction:'settings',backLabel:'返回设置'})}<section id="${entry[0]}" class="settings-section glass settings-subpage"><div class="settings-body">${settingsContents(section,state,backupUI)}</div></section></section>`;
  }
- const groups=settingsGroups.map(([label,entries])=>`<section class="glass settings-group"><h2>${label}</h2>${entries.map(([id,title,symbol])=>`<button type="button" class="settings-link" data-action="customize" data-section="${id}"><span class="settings-symbol">${icon(symbol)}</span><span>${title}</span>${icon('chevron')}</button>`).join('')}</section>`).join('');
- return `<section class="desktop-app settings-app" data-app-page="settings">${appPageHeader('系统设置',{backLabel:'返回桌面'})}<div class="settings-list">${groups}</div><p class="settings-version">尘 · v0.2 / 本机前端预览</p></section>`;
+ const groups=settingsGroups.map(([label,entries])=>`<section class="glass settings-group"><h2>${label}</h2>${entries.map(([id,title,symbol,keywords=''])=>`<button type="button" class="settings-link" data-search="${escape(label+' '+title+' '+keywords)}" data-action="customize" data-section="${id}"><span class="settings-symbol">${icon(symbol)}</span><span>${title}</span>${icon('chevron')}</button>`).join('')}</section>`).join('');
+ return `<section class="desktop-app settings-app" data-app-page="settings"><div class="settings-home-topbar">${appPageHeader('设置',{backLabel:'返回桌面'})}<label class="settings-search">${icon('search')}<input type="search" id="settings-search" aria-label="搜索设置项" placeholder="搜索设置项" maxlength="80"></label></div><div class="settings-list">${groups}<p class="hint settings-empty" role="status" hidden>没有找到相关设置。</p></div><p class="settings-version">尘 · v0.2 / 本机前端预览</p></section>`;
 }

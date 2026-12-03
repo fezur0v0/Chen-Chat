@@ -57,7 +57,7 @@ const musicApp=createMusicApp({app,getState:()=>state,setState:value=>{state=val
 const promptLibraries=createPromptLibraries({app,getState:()=>state,setState:value=>{state=value;},persist,notify});
 const stickerLibrary=createStickerLibrary({app,getState:()=>state,setState:value=>{state=value;},getUI:()=>chatUI,persist,notify,compressImage});
 const reader=createReader(notify);
-let readerScope='',personaBack='chat',settingsSection='';
+let readerScope='',personaBack='chat',settingsSection='',settingsSearch='';
 function readVoice(button,words){
  const bubble=button.closest('[data-message-id]');
  const index=[...bubble.querySelectorAll('[data-live-voice]')].indexOf(button);
@@ -113,6 +113,20 @@ function animatePageEntry(target){
  const animation=target.animate([{top:'4px'},{top:'0px'}],{duration:180,easing:'cubic-bezier(.2,.75,.25,1)'});
  animation.id='page-entry';
 }
+function paintSettingsSearch(input){
+ const terms=input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ let matched=false;
+ for(const group of app.querySelectorAll('.settings-group')){
+  let visible=false;
+  for(const row of group.querySelectorAll('.settings-link')){
+   row.hidden=!terms.every(term=>row.dataset.search.toLowerCase().includes(term));
+   visible||=!row.hidden;
+  }
+  group.hidden=!visible;
+  matched||=visible;
+ }
+ app.querySelector('.settings-empty').hidden=matched;
+}
 function render(){
  const scope=page+'/'+state.active;
  if(readerScope!==scope){reader.stop();readerScope=scope;}
@@ -135,6 +149,8 @@ function render(){
  app.querySelector(':scope>.shell').dataset.topbar=page==='chat'?'chat':desktopApp||utilityPage?'app':'none';
  if(sidebarDialog.open){const scroll=sidebarDialog.querySelector('.sidebar-conversations')?.scrollTop||0;sidebarDialog.innerHTML=sidebar(state,page);sidebarDialog.querySelector('.sidebar-conversations').scrollTop=scroll;}
  for(const id of opened){const d=document.getElementById(id);if(d)d.open=true;}
+ const search=app.querySelector('#settings-search');
+ if(search){search.value=settingsSearch;paintSettingsSearch(search);}
  const messages=document.querySelector('#messages');if(messages)messages.scrollTop=messages.scrollHeight;
  const input=app.querySelector('[name=message]');if(input){input.value=composeDraft;input.setSelectionRange(selection.start,selection.end);syncComposerAction(input);}resizeComposer();updateViewport();syncTray();chatMedia.sync();ledgerApp.sync();forumApp.sync();diaryApp.sync();takeawayApp.sync();shoppingApp.sync();phoneApp.sync();
 }
@@ -172,6 +188,7 @@ function goto(next,section=''){
  if(sidebarDialog.open)sidebarDialog.close();
  chatUI.tray='';
  const changedPage=page!==next||(next==='settings'&&settingsSection!==section);
+ if(next!=='settings')settingsSearch='';
  settingsSection=next==='settings'?section:'';
  page=next;
  render();
@@ -285,6 +302,7 @@ app.addEventListener('submit',e=>{
 app.addEventListener('input',e=>{
  const t=e.target;
  if(t.name==='message'){composeDraft=t.value;selection={start:t.selectionStart,end:t.selectionEnd};resizeComposer();syncComposerAction(t);}
+ if(t.id==='settings-search'){settingsSearch=t.value;paintSettingsSearch(t);}
  if(t.id==='session-search'){const pos=t.selectionStart;sessionSearch=t.value;render();const n=app.querySelector('#session-search');n.focus();try{n.setSelectionRange(pos,pos);}catch{}}
  if(t.id==='memory-search'){const pos=t.selectionStart;memorySearch=t.value;render();const n=app.querySelector('#memory-search');n.focus();try{n.setSelectionRange(pos,pos);}catch{}}
  if(['accent','blur','opacity'].includes(t.name)&&t.closest('#appearance-settings')){state.appearance[t.name]=t.name==='accent'?t.value:Number(t.value);applyAppearance();if(t.type==='range')t.style.setProperty('--range-fill',`${(Number(t.value)-Number(t.min))/(Number(t.max)-Number(t.min))*100}%`);if(t.name==='accent'){app.querySelector('.custom-color-picker')?.style.setProperty('--swatch',t.value);const value=app.querySelector('[data-custom-color-value]');if(value)value.textContent=t.value;}const output=document.querySelector(`#${t.name}-output`);if(output)output.textContent=t.name==='opacity'?`${100-state.appearance.opacity}%`:`${state.appearance.blur}px`;if(t.name==='opacity')t.setAttribute('aria-valuetext',`${100-state.appearance.opacity}% 透明度`);}
