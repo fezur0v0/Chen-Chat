@@ -1,4 +1,5 @@
 import {escape} from './ui.js';
+import {icon} from './icons.js';
 
 const SECRET_KEY='chenxin.api-credential.v1';
 const defaults={openai:'https://api.openai.com/v1',deepseek:'https://api.deepseek.com',anthropic:'https://api.anthropic.com/v1',gemini:'https://generativelanguage.googleapis.com/v1beta'};
@@ -21,11 +22,11 @@ function openModelPicker(form){
  const selected=new Set(selections.get(form)||[]);let current=form.elements.model.value.trim();
  if(current)selected.add(current);
  const available=[...new Set([...selected,...(modelLists.get(form)||[])])];
- dialog.innerHTML=`<header><div><p class="provider-eyebrow">MODEL LIBRARY</p><h2 id="provider-picker-title">选择常用模型</h2></div><button type="button" data-picker-close aria-label="关闭模型选择">×</button></header><p class="hint">可以多选，再为其中一个设为默认。完成后记得保存配置。</p><label class="field"><span>搜索或添加模型 ID</span><input type="search" data-picker-search placeholder="搜索模型…" autocomplete="off"></label><div class="provider-picker-tools"><span data-picker-count role="status" aria-live="polite"></span><button type="button" data-picker-add>添加此模型</button></div><div class="provider-picker-list"></div><footer><button type="button" data-picker-close>取消</button><button type="button" class="primary" data-picker-done>完成选择</button></footer>`;
+ dialog.innerHTML=`<header><div><h2 id="provider-picker-title">选择常用模型</h2></div><button type="button" data-picker-close aria-label="关闭模型选择">×</button></header><p class="hint">可以多选，再为其中一个设为默认。完成后记得保存配置。</p><label class="field"><span>搜索或添加模型 ID</span><input type="search" data-picker-search placeholder="搜索模型…" autocomplete="off"></label><div class="provider-picker-tools"><span data-picker-count role="status" aria-live="polite"></span><button type="button" data-picker-add>添加此模型</button></div><div class="provider-picker-list"></div><footer><button type="button" data-picker-close>取消</button><button type="button" class="primary" data-picker-done>完成选择</button></footer>`;
  const list=dialog.querySelector('.provider-picker-list'),search=dialog.querySelector('[data-picker-search]');
  const draw=()=>{
   const matches=available.filter(id=>id.toLowerCase().includes(search.value.trim().toLowerCase()));
-  list.innerHTML=matches.length?matches.map(id=>`<div class="provider-picker-row ${selected.has(id)?'is-selected':''}"><label><input type="checkbox" data-picker-model value="${escape(id)}" ${selected.has(id)?'checked':''}><span>${escape(id)}</span></label><button type="button" data-picker-default="${escape(id)}" aria-pressed="${current===id}">${current===id?'默认':'设为默认'}</button></div>`).join(''):'<p class="hint provider-picker-empty">没有找到模型。可以先检测列表，或输入 ID 手动添加。</p>';
+  list.innerHTML=matches.length?matches.map(id=>`<div class="provider-picker-row ${selected.has(id)?'is-selected':''}"><label><input type="checkbox" data-picker-model value="${escape(id)}" ${selected.has(id)?'checked':''}><span class="provider-model-check" aria-hidden="true">${icon('check')}</span><span>${escape(id)}</span></label><button type="button" data-picker-default="${escape(id)}" aria-pressed="${current===id}" aria-label="${current===id?'当前默认模型：':'设为默认模型：'}${escape(id)}">${icon('star')}${current===id?'<span>默认</span>':''}</button></div>`).join(''):'<p class="hint provider-picker-empty">没有找到模型。可以先检测列表，或输入 ID 手动添加。</p>';
   dialog.querySelector('[data-picker-count]').textContent=`已选 ${selected.size} 个 · 共 ${available.length} 个`;
  };
  const dismiss=()=>dialog.close();
@@ -77,14 +78,42 @@ export function providerPresetChoices(){
  return readProviderStore(globalThis.localStorage).presets.map(item=>({id:item.presetId,name:item.name,models:selectedModels(item)}));
 }
 
+export function apiSelect(label,options,value,attributes){
+ const current=options.find(option=>option.value===value)||options[0];
+ return `<div class="field api-select"><span>${escape(label)}</span>
+ <select ${attributes} hidden tabindex="-1" aria-hidden="true">${options.map(option=>`<option value="${escape(option.value)}"${option===current?' selected':''}>${escape(option.label)}</option>`).join('')}</select>
+ <button type="button" data-api-select class="api-select-trigger" aria-haspopup="dialog" aria-label="${escape(label+'：'+current.label)}" data-select-label="${escape(label)}"><span>${escape(current.label)}</span>${icon('down')}</button></div>`;
+}
+
+function openApiSelect(trigger){
+ const select=trigger.parentElement.querySelector('select');
+ if(select.disabled)return;
+ const dialog=document.createElement('dialog');
+ const label=trigger.dataset.selectLabel;
+ dialog.className='glass provider-picker api-option-picker';
+ dialog.setAttribute('aria-label',label);
+ dialog.innerHTML=`<header><h2>${escape(label)}</h2><button type="button" data-option-close aria-label="关闭">${icon('close')}</button></header><div class="provider-picker-list">${[...select.options].map((option,index)=>`<button class="api-option" type="button" data-option-index="${index}" aria-pressed="${option.selected}"${option.disabled?' disabled':''}><span>${escape(option.text)}</span>${option.selected?icon('check'):''}</button>`).join('')}</div>`;
+ dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});});
+ dialog.addEventListener('click',event=>{
+  if(event.target===dialog||event.target.closest('[data-option-close]')){dialog.close();return;}
+  const option=event.target.closest('[data-option-index]');
+  if(!option)return;
+  dialog.close();
+  const index=Number(option.dataset.optionIndex);
+  if(index===select.selectedIndex)return;
+  select.selectedIndex=index;
+  select.dispatchEvent(new Event('change',{bubbles:true}));
+ });
+ document.body.append(dialog);
+ dialog.showModal();
+ dialog.querySelector('[aria-pressed=true]:not([disabled])')?.focus({preventScroll:true});
+}
+
 export function chatProviderSettings(provider){
  const presets=providerPresetChoices();
  const known=presets.some(item=>item.id===provider.presetId);
  return `<div data-chat-provider>
-  <label class="field"><span>API 预设</span><select data-provider-preset>
-   ${known?'':`<option value="" selected>${escape(provider.name||(provider.model?'原有配置':'尚未配置'))}</option>`}
-   ${presets.map(item=>`<option value="${escape(item.id)}"${item.id===provider.presetId?' selected':''}>${escape(item.name)}</option>`).join('')}
-  </select></label>
+  ${apiSelect('API 预设',[...(known?[]:[{value:'',label:provider.name||(provider.model?'原有配置':'尚未配置')}]),...presets.map(item=>({value:item.id,label:item.name}))],provider.presetId,'data-provider-preset')}
   <p class="hint">默认模型 · ${escape(provider.model||'尚未设置')}</p>
   <button class="secondary" type="button" data-action="configure-model">管理 API 预设</button>
  </div>`;
@@ -157,30 +186,26 @@ export function providerForm(provider,{draft=false}={}){
  const credential=draft?null:savedCredential;
  return `<div data-provider-panel>
  <div class="provider-preset-controls">
-  <label class="field"><span>当前 API 预设</span><select data-provider-preset>
-   ${known?'':`<option value="" selected>${escape(activeName)}</option>`}
-   ${presets.map(item=>`<option value="${escape(item.presetId)}" ${item.presetId===provider.presetId?'selected':''}>${escape(item.name)}</option>`).join('')}
-  </select></label>
-  <button type="button" data-provider-new>＋ 新建预设</button>
+  ${apiSelect('当前 API 预设',[...(known?[]:[{value:'',label:activeName}]),...presets.map(item=>({value:item.presetId,label:item.name}))],provider.presetId,'data-provider-preset')}
+  <button type="button" data-provider-new aria-label="新建预设" title="新建预设">${icon('plus')}</button>
  </div>
  <form id="provider-form" data-preset-id="${escape(editing.presetId||'')}" data-draft="${draft}">
  ${draft?'<h3 class="provider-preset-title">新建 API 预设</h3>':''}
  <label class="field"><span>预设名称</span><input name="presetName" maxlength="60" value="${escape(editing.name||(!draft&&hasConfig?'原有配置':''))}" placeholder="例如 日常聊天"></label>
- <label class="field"><span>接口类型</span><select name="protocol">${Object.entries({openai:'OpenAI 兼容',deepseek:'DeepSeek',anthropic:'Anthropic',gemini:'Google Gemini'}).map(([id,name])=>`<option value="${id}" ${editing.protocol===id?'selected':''}>${name}</option>`).join('')}</select></label>
+ ${apiSelect('接口类型',Object.entries({openai:'OpenAI 兼容',deepseek:'DeepSeek',anthropic:'Anthropic',gemini:'Google Gemini'}).map(([value,label])=>({value,label})),editing.protocol,'name="protocol"')}
  <label class="field"><span>API 基础地址</span><input type="url" name="baseUrl" value="${escape(editing.baseUrl)}" placeholder="${escape(defaults[editing.protocol]||defaults.openai)}" autocomplete="off"></label>
  <label class="field"><span>API 密钥</span><input type="password" name="apiKey" value="${escape(credential?.key||'')}" autocomplete="off" spellcheck="false"></label>
  <button type="button" class="primary" data-provider-detect>检测模型列表</button>
- <p class="hint" role="status" aria-live="polite" data-provider-status>检测只读取模型列表，不发送聊天内容；不代表每个模型都能生成回复。</p>
+ <p class="hint" role="status" aria-live="polite" data-provider-status hidden></p>
  <button type="button" class="provider-model-trigger" data-provider-picker data-selected-models="${escape(JSON.stringify(selectedModels(editing)))}" aria-haspopup="dialog"><span><strong>常用模型</strong><small data-provider-selection>${selectedModels(editing).length?`已选择 ${selectedModels(editing).length} 个常用模型`:'点击选择，可多选'}</small></span><span aria-hidden="true">＋</span></button>
  <label class="field"><span>默认模型 ID</span><input name="model" maxlength="200" value="${escape(editing.model)}" placeholder="在弹窗中指定，或手动填写" autocomplete="off"></label>
- <p class="hint">使用中转站时请选择它要求的接口类型，例如 OpenAI 兼容，而不是按模型品牌选择。</p>
  <div class="provider-preset-actions">${draft?'<button type="button" data-provider-cancel>取消新建</button>':''}<button class="primary" type="submit">保存预设</button></div>
- <p class="hint">发送对话时会向所选服务提交当前对话上下文，按服务商规则计费。可以在对话中停止等待或手动重试。</p></form></div>`;
+ </form></div>`;
 }
 
 export function bindProvider(root,{getState,persist,notify}){
  let active=null;
- const status=(form,message)=>{const el=form.querySelector('[data-provider-status]');if(el)el.textContent=message;};
+ const status=(form,message)=>{const el=form.querySelector('[data-provider-status]');if(el){el.textContent=message;el.hidden=false;}};
  function refresh(panel,{draft=false,focus}={}){
   active?.abort();
   const template=document.createElement('template');
@@ -198,6 +223,12 @@ export function bindProvider(root,{getState,persist,notify}){
  }
  root.addEventListener('change',event=>{
   const select=event.target;
+  if(select.matches('.api-select select')){
+   const trigger=select.parentElement.querySelector('[data-api-select]');
+   const label=select.selectedOptions[0]?.text||'';
+   trigger.querySelector('span').textContent=label;
+   trigger.setAttribute('aria-label',trigger.dataset.selectLabel+'：'+label);
+  }
   if(select.matches('[data-provider-preset]')){
    const picked=readProviderStore(globalThis.localStorage).presets.find(item=>item.presetId===select.value);
    if(!picked)return;
@@ -206,8 +237,8 @@ export function bindProvider(root,{getState,persist,notify}){
    const chat=select.closest('[data-chat-provider]');
    if(chat){
     chat.outerHTML=chatProviderSettings(getState().provider);
-    root.querySelector('[data-chat-provider] [data-provider-preset]')?.focus({preventScroll:true});
-   }else refresh(select.closest('[data-provider-panel]'),{focus:'[data-provider-preset]'});
+    root.querySelector('[data-chat-provider] [data-api-select]')?.focus({preventScroll:true});
+   }else refresh(select.closest('[data-provider-panel]'),{focus:'.provider-preset-controls [data-api-select]'});
    return;
   }
   if(!select.matches('#provider-form select[name=protocol]')||select.disabled)return;
@@ -241,11 +272,13 @@ export function bindProvider(root,{getState,persist,notify}){
    const previous=!form.dataset.presetId&&form.dataset.draft==='true'?current:undefined;
    const undo=saveProviderPreset(provider,key,{previous});
    if(!activate(provider)){undo();return;}
-   refresh(form.closest('[data-provider-panel]'),{focus:'[data-provider-preset]'});
+   refresh(form.closest('[data-provider-panel]'),{focus:'.provider-preset-controls [data-api-select]'});
    notify('API 预设已保存并启用。');
   }catch(error){status(form,error.message);}
  },true);
  root.addEventListener('click',async event=>{
+  const dropdown=event.target.closest('[data-api-select]');
+  if(dropdown){openApiSelect(dropdown);return;}
   const newPreset=event.target.closest('[data-provider-new],[data-provider-cancel]');
   if(newPreset){
    const draft=newPreset.hasAttribute('data-provider-new');

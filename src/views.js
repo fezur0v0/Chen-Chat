@@ -141,7 +141,7 @@ function settingsContents(section,state,backupUI){
 export function settings(state,backupUI={},section=''){
  const entry=settingsEntries.find(([id])=>id===section);
  if(entry){
-  return `<section class="desktop-app settings-app" data-app-page="settings">${appPageHeader(entry[1],{backAction:'settings',backLabel:'返回设置'})}<section id="${entry[0]}" class="settings-section glass settings-subpage"><div class="settings-body">${settingsContents(section,state,backupUI)}</div></section></section>`;
+  return `<section class="desktop-app settings-app" data-app-page="settings">${appPageHeader(entry[1],{backAction:'settings',backLabel:'返回设置'})}<section id="${entry[0]}" class="settings-subpage"><div class="settings-body">${settingsContents(section,state,backupUI)}</div></section></section>`;
  }
  const groups=settingsGroups.map(([label,entries])=>`<section class="glass settings-group"><h2>${label}</h2>${entries.map(([id,title,symbol,keywords=''])=>`<button type="button" class="settings-link" data-search="${escape(label+' '+title+' '+keywords)}" data-action="customize" data-section="${id}"><span class="settings-symbol">${icon(symbol)}</span><span>${title}</span>${icon('chevron')}</button>`).join('')}</section>`).join('');
  return `<section class="desktop-app settings-app" data-app-page="settings"><div class="settings-home-topbar">${appPageHeader('设置',{backLabel:'返回桌面'})}<label class="settings-search">${icon('search')}<input type="search" id="settings-search" aria-label="搜索设置项" placeholder="搜索设置项" maxlength="80"></label></div><div class="settings-list">${groups}<p class="hint settings-empty" role="status" hidden>没有找到相关设置。</p></div><p class="settings-version">尘 · v0.2 / 本机前端预览</p></section>`;

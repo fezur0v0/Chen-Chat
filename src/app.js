@@ -57,7 +57,7 @@ const musicApp=createMusicApp({app,getState:()=>state,setState:value=>{state=val
 const promptLibraries=createPromptLibraries({app,getState:()=>state,setState:value=>{state=value;},persist,notify});
 const stickerLibrary=createStickerLibrary({app,getState:()=>state,setState:value=>{state=value;},getUI:()=>chatUI,persist,notify,compressImage});
 const reader=createReader(notify);
-let readerScope='',personaBack='chat',settingsSection='',settingsSearch='';
+let readerScope='',personaBack='chat',settingsSection='',settingsSearch='',settingsScroll=0;
 function readVoice(button,words){
  const bubble=button.closest('[data-message-id]');
  const index=[...bubble.querySelectorAll('[data-live-voice]')].indexOf(button);
@@ -188,12 +188,13 @@ function goto(next,section=''){
  if(sidebarDialog.open)sidebarDialog.close();
  chatUI.tray='';
  const changedPage=page!==next||(next==='settings'&&settingsSection!==section);
- if(next!=='settings')settingsSearch='';
+ if(page==='settings'&&!settingsSection&&next==='settings'&&section)settingsScroll=app.querySelector('.page-content')?.scrollTop||0;
+ if(next!=='settings'){settingsSearch='';settingsScroll=0;}
  settingsSection=next==='settings'?section:'';
  page=next;
  render();
- app.querySelector('.page-content')?.scrollTo(0,0);
- if(changedPage)animatePageEntry(app.querySelector('.shell > main'));
+ app.querySelector('.page-content')?.scrollTo(0,next==='settings'&&!section?settingsScroll:0);
+ if(changedPage&&next!=='settings')animatePageEntry(app.querySelector('.shell > main'));
  if(findApp(next)||['memory','settings','persona'].includes(next)){
   app.querySelector('.desktop-app-header h1,.music-header h1,.moom-header h1')?.focus({preventScroll:true});
  }

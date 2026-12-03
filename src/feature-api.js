@@ -1,4 +1,5 @@
 import {escape} from './ui.js';
+import {apiSelect} from './provider.js';
 
 export const featureApis={
  'image-settings':{label:'图片模型',placeholder:'填写生图模型 ID'},
@@ -16,12 +17,10 @@ export function featureApiForm(kind,value,presets){
  const {presetId,model}=featureApiSelection(value);
  const selected=presets.find(preset=>preset.id===presetId);
  const {label,placeholder}=featureApis[kind];
+ const options=[{value:'',label:'请选择已有预设'},...presets.map(preset=>({value:preset.id,label:preset.name}))];
+ if(presetId&&!selected)options.push({value:presetId,label:'原预设不在此设备'});
  return `<form data-feature-api="${kind}">
-  <label class="field"><span>API 预设</span><select name="presetId">
-   <option value="">请选择已有预设</option>
-   ${presetId&&!selected?`<option value="${escape(presetId)}" selected>原预设不在此设备</option>`:''}
-   ${presets.map(preset=>`<option value="${escape(preset.id)}"${preset.id===presetId?' selected':''}>${escape(preset.name)}</option>`).join('')}
-  </select></label>
+  ${apiSelect('API 预设',options,presetId,'name="presetId"')}
   <label class="field"><span>${label}</span><input name="model" list="feature-api-models" maxlength="200" value="${escape(model)}" placeholder="${placeholder}"></label>
   <datalist id="feature-api-models">${(selected?.models||[]).map(id=>`<option value="${escape(id)}"></option>`).join('')}</datalist>
   <div class="feature-api-actions"><button type="button" data-action="configure-model">管理 API 预设</button><button type="submit" class="primary">保存</button></div>
