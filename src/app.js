@@ -6,7 +6,8 @@ import {createChatGeneration} from './chat-api/controller.js';
 import {bindSpeechSettings} from './speech/settings.js';
 import {bindPersonaVoice} from './speech/persona.js';
 import {createReader,spokenReply} from './speech/reader.js';
-import {bindProvider} from './provider.js';
+import {bindProvider,providerPresetChoices} from './provider.js';
+import {featureApis,featureApiSelection} from './feature-api.js';
 import {createSidebarItemMenu} from './sidebar-menu/controller.js';
 import {createBackupManager} from './backup/controller.js';
 import {musicFile} from './apps/music/files.js';
@@ -56,7 +57,7 @@ const musicApp=createMusicApp({app,getState:()=>state,setState:value=>{state=val
 const promptLibraries=createPromptLibraries({app,getState:()=>state,setState:value=>{state=value;},persist,notify});
 const stickerLibrary=createStickerLibrary({app,getState:()=>state,setState:value=>{state=value;},getUI:()=>chatUI,persist,notify,compressImage});
 const reader=createReader(notify);
-let readerScope='',personaBack='chat';
+let readerScope='',personaBack='chat',settingsSection='';
 function readVoice(button,words){
  const bubble=button.closest('[data-message-id]');
  const index=[...bubble.querySelectorAll('[data-live-voice]')].indexOf(button);
@@ -119,7 +120,7 @@ function render(){
  for(const node of app.querySelectorAll('details')){if(node.open)opened.add(node.id);else opened.delete(node.id);}
  applyAppearance();
  const desktopApp=findApp(page),utilityPage=['memory','settings','persona'].includes(page),immersive=page!=='home';
- const markup=`<div class="shell ${immersive?'immersive':''}"><div class="wallpaper" aria-hidden="true"></div><div class="shell-top-glass" aria-hidden="true"></div><main>${page==='chat'?chat(state,chatUI):page==='sessions'?sessions(state,sessionSearch,oldestFirst):`<div class="page-content ${page==='home'?'home-page':desktopApp||utilityPage?'desktop-app-page':''}">${desktopApp?appView(page,state,page==='app-music'?musicApp.ui:page==='app-gallery'?galleryApp.ui:promptLibraries.ui[desktopApp.icon]||diaryApp.ui):page==='home'?home(state,homeEditor.ui):page==='memory'?memory(state,memoryFilter,memorySearch):page==='settings'?settings(state,backupManager.ui):page==='persona'?personaSettings(state,personaBack):`<header class="session-header">${backButton('chat','返回对话')}</header>${sessions(state)}`}</div>`}</main>${immersive?'':`<div class="nav-dock"><nav class="bottom-nav" aria-label="桌面快捷栏">${nav.filter(([p])=>p!=='home').map(([p,i,l])=>`<button data-action="${p}" aria-label="${l}" class="dock-launch"><span class="launcher-tile">${launcherIcon(i)}</span></button>`).join('')}</nav></div>`}</div>`;
+ const markup=`<div class="shell ${immersive?'immersive':''}"><div class="wallpaper" aria-hidden="true"></div><div class="shell-top-glass" aria-hidden="true"></div><main>${page==='chat'?chat(state,chatUI):page==='sessions'?sessions(state,sessionSearch,oldestFirst):`<div class="page-content ${page==='home'?'home-page':desktopApp||utilityPage?'desktop-app-page':''}">${desktopApp?appView(page,state,page==='app-music'?musicApp.ui:page==='app-gallery'?galleryApp.ui:promptLibraries.ui[desktopApp.icon]||diaryApp.ui):page==='home'?home(state,homeEditor.ui):page==='memory'?memory(state,memoryFilter,memorySearch):page==='settings'?settings(state,backupManager.ui,settingsSection):page==='persona'?personaSettings(state,personaBack):`<header class="session-header">${backButton('chat','返回对话')}</header>${sessions(state)}`}</div>`}</main>${immersive?'':`<div class="nav-dock"><nav class="bottom-nav" aria-label="桌面快捷栏">${nav.filter(([p])=>p!=='home').map(([p,i,l])=>`<button data-action="${p}" aria-label="${l}" class="dock-launch"><span class="launcher-tile">${launcherIcon(i)}</span></button>`).join('')}</nav></div>`}</div>`;
  // Keep the wallpaper and its backdrop surface mounted between App pages.
  const shell=app.querySelector(':scope>.shell');
  if(shell){
@@ -156,7 +157,7 @@ function renderHome(){
  }
  if(focusedDot!==undefined)dots.querySelector(`[data-page="${focusedDot}"]`)?.focus({preventScroll:true});
 }
-function goto(next){
+function goto(next,section=''){
  if(next==='app-memory')next='memory';
  if(next==='chat'&&composerSession!==state.active){composeDraft='';chatUI.attachments=[];chatUI.replyTo=null;chatUI.voiceMode=false;}
  composerSession=state.active;
@@ -170,7 +171,8 @@ function goto(next){
  if(next==='app-takeaway'&&page!=='app-takeaway')takeawayApp.openHome();
  if(sidebarDialog.open)sidebarDialog.close();
  chatUI.tray='';
- const changedPage=page!==next;
+ const changedPage=page!==next||(next==='settings'&&settingsSection!==section);
+ settingsSection=next==='settings'?section:'';
  page=next;
  render();
  app.querySelector('.page-content')?.scrollTo(0,0);
@@ -179,10 +181,10 @@ function goto(next){
   app.querySelector('.desktop-app-header h1,.music-header h1,.moom-header h1')?.focus({preventScroll:true});
  }
 }
-function focusSettings(id){if(id==='appearance-settings'){goto('app-appearance');return;}goto('settings');const d=document.getElementById(id);if(d){d.open=true;opened.add(id);d.scrollIntoView({behavior:'smooth',block:'start'});}}
+function focusSettings(id){if(id==='appearance-settings')goto('app-appearance');else goto('settings',id);}
 function showMemoryEditor(item,source=''){dialog.innerHTML=memoryEditor(item,source);dialog.showModal();dialog.querySelector('[name=title]').focus();}
 function closeModal(){dialog.close();}
-function applyRestored(next){reader.stop();generation.reset();sidebarItemMenu.reset();chatMedia.reset();stickerLibrary.reset();galleryApp.reset();musicApp.reset();state=next;composeDraft='';chatUI={tray:'',tab:'stickers',attachments:[]};memorySearch='';memoryFilter='all';opened.add('storage-settings');goto('settings');}
+function applyRestored(next){reader.stop();generation.reset();sidebarItemMenu.reset();chatMedia.reset();stickerLibrary.reset();galleryApp.reset();musicApp.reset();state=next;composeDraft='';chatUI={tray:'',tab:'stickers',attachments:[]};memorySearch='';memoryFilter='all';goto('settings','storage-settings');}
 
 function validEndpoint(value){if(!value)return true;try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash;}catch{return false;}}
 function handleAction(e){
@@ -266,6 +268,17 @@ app.addEventListener('submit',e=>{
   render();
   app.querySelector('[name=message]')?.focus();
  }
+ else if(Object.hasOwn(featureApis,form.dataset.featureApi)){
+  const key=form.dataset.featureApi,selection=featureApiSelection(data);
+  const presets=providerPresetChoices();
+  if(selection.presetId&&!presets.some(preset=>preset.id===selection.presetId))return notify('请选择此设备上的 API 预设。');
+  if(selection.presetId&&!selection.model)return notify('请填写模型 ID。');
+  const previous=state.featureApis;
+  state.featureApis={...previous,[key]:selection.presetId?selection:featureApiSelection()};
+  if(!persist()){state.featureApis=previous;return;}
+  form.elements.model.value=state.featureApis[key].model;
+  notify('功能配置已保存。');
+ }
  else if(form.getAttribute('id')==='persona-form'){if(!data.name.trim())return notify('请填写 AI 名字。');state.persona={...state.persona,name:data.name.trim().slice(0,40),prompt:data.prompt};saveNotice('角色已保存。');}
  else if(form.getAttribute('id')==='plugin-form'){if(!data.name.trim()||!data.url.trim())return notify('请填写名称和服务地址。');if(!validEndpoint(data.url.trim()))return notify('请使用不含密钥、查询参数或账号信息的 HTTPS 地址。');const p={id:data.id||crypto.randomUUID(),name:data.name.trim().slice(0,80),type:data.type,url:data.url.trim()},i=state.plugins.findIndex(x=>x.id===p.id);if(i<0)state.plugins.push(p);else state.plugins[i]=p;saveNotice('配置已保存，插件运行尚未接入。');render();}
 });
@@ -278,6 +291,10 @@ app.addEventListener('input',e=>{
 });
 app.addEventListener('change',async e=>{
  const t=e.target;
+ if(t.matches('[data-feature-api] [name=presetId]')){
+  const preset=providerPresetChoices().find(item=>item.id===t.value);
+  t.form.querySelector('datalist').replaceChildren(...(preset?.models||[]).map(id=>new Option(id,id)));
+ }
  if(['chat-camera','chat-images','chat-files'].includes(t.id)&&t.files?.length){
   t.disabled=true;
   try{

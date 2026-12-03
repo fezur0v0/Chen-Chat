@@ -11,7 +11,7 @@ function toBase64(blob){
 }
 
 async function request(kind,makeBody,signal,{endpoint,model,key}=speechProfile(kind),{method='POST',headers=key?{Authorization:`Bearer ${key}`}:{},json=false}={}){
- if(!endpoint||!model)throw new Error(`请先在「设置 → 语音」配置${speechLabels[kind]}服务。`);
+ if(!endpoint||!model)throw new Error(`请先在「设置 → ${speechLabels[kind]}」配置服务。`);
  const body=makeBody(model);
  const multipart=body instanceof FormData;
  const responseJson=multipart||json;
@@ -82,7 +82,7 @@ export async function listElevenLabsVoices(profile,{search='',cursor='',signal}=
 }
 
 export async function synthesize(text,voice,signal,profile=speechProfile('tts')){
- if(!profile.endpoint)throw new Error('请先在「设置 → 语音」选择朗读预设。');
+ if(!profile.endpoint)throw new Error('请先在「设置 → 角色朗读」选择预设。');
  if(!voice?.trim())throw new Error('请先配置角色的朗读音色。');
  let audio;
  if(profile.provider==='elevenlabs'){

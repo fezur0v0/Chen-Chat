@@ -48,8 +48,8 @@ function section(kind,legacyVoice,{open=''}={}){
  </section>`;
 }
 
-export function speechSettings(legacyVoice){
- return section('tts',legacyVoice)+section('stt',legacyVoice)+'<p class="hint">接口与密钥保存在本设备。自定义预设使用 OpenAI 兼容接口。</p>';
+export function speechSettings(legacyVoice,kind){
+ return section(kind,legacyVoice)+'<p class="hint">接口与密钥保存在本设备。自定义预设使用 OpenAI 兼容接口。</p>';
 }
 
 export function bindSpeechSettings(app,{getVoice,notify,onChange}){

@@ -73,6 +73,23 @@ function readProviderStore(storage){
  }catch{return {presets:[],legacy:null};}
 }
 
+export function providerPresetChoices(){
+ return readProviderStore(globalThis.localStorage).presets.map(item=>({id:item.presetId,name:item.name,models:selectedModels(item)}));
+}
+
+export function chatProviderSettings(provider){
+ const presets=providerPresetChoices();
+ const known=presets.some(item=>item.id===provider.presetId);
+ return `<div data-chat-provider>
+  <label class="field"><span>API 预设</span><select data-provider-preset>
+   ${known?'':`<option value="" selected>${escape(provider.name||(provider.model?'原有配置':'尚未配置'))}</option>`}
+   ${presets.map(item=>`<option value="${escape(item.id)}"${item.id===provider.presetId?' selected':''}>${escape(item.name)}</option>`).join('')}
+  </select></label>
+  <p class="hint">默认模型 · ${escape(provider.model||'尚未设置')}</p>
+  <button class="secondary" type="button" data-action="configure-model">管理 API 预设</button>
+ </div>`;
+}
+
 export function credentialFor(provider,storage=globalThis.localStorage){
  const {presets,legacy}=readProviderStore(storage);
  const preset=provider.presetId?presets.find(item=>item.presetId===provider.presetId):legacy;
@@ -170,8 +187,6 @@ export function bindProvider(root,{getState,persist,notify}){
   template.innerHTML=providerForm(getState().provider,{draft});
   const next=template.content.firstElementChild;
   panel.replaceWith(next);
-  const summary=next.closest('#model-settings')?.querySelector(':scope > summary small');
-  if(summary)summary.textContent=getState().provider.name||(getState().provider.model?'已配置默认模型':'尚未配置');
   if(focus)next.querySelector(focus)?.focus({preventScroll:true});
  }
  function activate(provider){
@@ -188,7 +203,11 @@ export function bindProvider(root,{getState,persist,notify}){
    if(!picked)return;
    const {key,...provider}=picked;
    if(activate(provider))notify('已切换 API 预设。');
-   refresh(select.closest('[data-provider-panel]'),{focus:'[data-provider-preset]'});
+   const chat=select.closest('[data-chat-provider]');
+   if(chat){
+    chat.outerHTML=chatProviderSettings(getState().provider);
+    root.querySelector('[data-chat-provider] [data-provider-preset]')?.focus({preventScroll:true});
+   }else refresh(select.closest('[data-provider-panel]'),{focus:'[data-provider-preset]'});
    return;
   }
   if(!select.matches('#provider-form select[name=protocol]')||select.disabled)return;

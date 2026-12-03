@@ -2,7 +2,8 @@ import {speechSettings} from './speech/settings.js';
 import {personaVoiceSettings} from './speech/persona.js';
 import {generationNote} from './chat-api/view.js';
 import {configuredModel} from './chat-api/context.js';
-import {providerForm,providerChoices} from './provider.js';
+import {featureApiForm} from './feature-api.js';
+import {providerForm,providerChoices,providerPresetChoices,chatProviderSettings} from './provider.js';
 import { diaryMoods } from './apps/diary/model.js';
 import { renderMoodGraphic } from './apps/diary/view.js';
 import {renderMoomBody,splitMoomContent} from './apps/moom/message.js';
@@ -103,15 +104,45 @@ export function memory(state,filter='all',search='') {
 export function memoryEditor(memory,source='') {
  return `<form id="memory-form"><div class="dialog-heading"><h2>${memory?.id?'编辑记忆':'添加记忆'}</h2><button type="button" data-action="close-modal" aria-label="关闭">${icon('close')}</button></div><input type="hidden" name="id" value="${escape(memory?.id||'')}"><input type="hidden" name="source" value="${escape(source||memory?.source||'')}">${field('标题','title',memory?.title||'','可选，留空自动生成')}<label class="field"><span>内容</span><textarea name="content" rows="5" maxlength="12000" required placeholder="想留下的事情…">${escape(memory?.content||'')}</textarea></label><label class="field"><span>保留方式</span><select name="kind"><option value="short" ${memory?.kind==='short'?'selected':''}>短期</option><option value="permanent" ${memory?.kind==='permanent'?'selected':''}>永久</option></select></label><label class="field" id="memory-days-field" ${memory?.kind==='permanent'?'hidden':''}><span>从本次保存起保留</span><select name="days"><option value="1">1 天</option><option value="7" selected>7 天</option><option value="30">30 天</option></select></label><p class="hint">短期记忆到期后移入“已到期”，不会自动删除。永久记忆保留到你删除。</p><button class="primary" type="submit">保存记忆</button></form>`;
 }
-function detail(id,title,symbol,body,summary='') {return `<details id="${id}" class="settings-section glass"><summary><span class="settings-symbol">${icon(symbol)}</span><span><strong>${title}</strong>${summary?`<small>${summary}</small>`:''}</span>${icon('chevron')}</summary><div class="settings-body">${body}</div></details>`;}
+
 export function personaSettings(state,backAction) {
  const persona=`<form id="persona-form">${field('AI 名字','name',state.persona.name,'尘')}<label class="field"><span>角色设定</span><textarea name="prompt" rows="4" maxlength="12000" placeholder="希望的语气、性格与相处方式…">${escape(state.persona.prompt)}</textarea></label><div data-persona-voice>${personaVoiceSettings(state.persona.voiceId)}</div><button class="primary" type="submit">保存角色</button></form>`;
  return `<section class="desktop-app" data-app-page="persona">${appPageHeader('角色资料',{backAction,backLabel:backAction==='app-archives'?'返回档案':'返回对话'})}<div class="settings-list"><section class="settings-section glass"><div class="settings-body">${persona}</div></section></div></section>`;
 }
-export function settings(state,backupUI={}) {
- const total=state.sessions.reduce((n,s)=>n+s.messages.length,0);
- const provider=providerForm(state.provider);
- const storage=backupPanel(state,backupUI);
- const usage=`<div class="usage-values"><div><strong>${state.sessions.length}</strong><span>本机会话</span></div><div><strong>${total}</strong><span>本机消息</span></div><div><strong>${state.memories.filter(m=>!isExpired(m)).length}</strong><span>有效记忆</span></div></div><div class="info-banner">当前尚未汇总 Token、费用或订阅额度；实际用量请查看服务商后台。</div>`;
- return `<section class="desktop-app settings-app" data-app-page="settings">${appPageHeader('系统设置',{backLabel:'返回桌面'})}<p class="desktop-app-intro">模型、数据与扩展服务。</p><div class="settings-list">${detail('model-settings','API 与模型','key',provider,state.provider.name?escape(state.provider.name):state.provider.model?'已配置默认模型':'尚未配置')}${detail('speech-settings','语音','mic',speechSettings(state.persona.voiceId))}${detail('plugins-settings','MCP 与插件','puzzle',plugins(state),'配置管理 · 未运行')}${detail('storage-settings','数据与备份','data',storage)}${detail('usage-settings','用量情况','usage',usage)}</div><p class="settings-version">尘 · v0.2 / 本机前端预览</p></section>`;
+const settingsGroups=[
+ ['API',[['model-settings','API 预设','key']]],
+ ['功能连接',[
+  ['chat-settings','对话','chat'],
+  ['image-settings','图片生成','image'],
+  ['embedding-settings','向量记忆','data'],
+  ['speech-settings','角色朗读','voice-mode'],
+  ['stt-settings','语音转文字','mic'],
+  ['plugins-settings','MCP 与插件','puzzle'],
+ ]],
+ ['数据',[
+  ['storage-settings','数据与备份','folder'],
+  ['usage-settings','用量情况','usage'],
+ ]],
+];
+const settingsEntries=settingsGroups.flatMap(([,entries])=>entries);
+function settingsContents(section,state,backupUI){
+ switch(section){
+  case 'model-settings':return providerForm(state.provider);
+  case 'chat-settings':return chatProviderSettings(state.provider);
+  case 'image-settings':
+  case 'embedding-settings':return featureApiForm(section,state.featureApis?.[section],providerPresetChoices());
+  case 'speech-settings':return speechSettings(state.persona.voiceId,'tts');
+  case 'stt-settings':return speechSettings(state.persona.voiceId,'stt');
+  case 'plugins-settings':return plugins(state);
+  case 'storage-settings':return backupPanel(state,backupUI);
+  case 'usage-settings':return `<div class="usage-values"><div><strong>${state.sessions.length}</strong><span>本机会话</span></div><div><strong>${state.sessions.reduce((n,s)=>n+s.messages.length,0)}</strong><span>本机消息</span></div><div><strong>${state.memories.filter(m=>!isExpired(m)).length}</strong><span>有效记忆</span></div></div><div class="info-banner">当前尚未汇总 Token、费用或订阅额度。实际用量请查看服务商后台。</div>`;
+ }
+}
+export function settings(state,backupUI={},section=''){
+ const entry=settingsEntries.find(([id])=>id===section);
+ if(entry){
+  return `<section class="desktop-app settings-app" data-app-page="settings">${appPageHeader(entry[1],{backAction:'settings',backLabel:'返回设置'})}<section id="${entry[0]}" class="settings-section glass settings-subpage"><div class="settings-body">${settingsContents(section,state,backupUI)}</div></section></section>`;
+ }
+ const groups=settingsGroups.map(([label,entries])=>`<section class="glass settings-group"><h2>${label}</h2>${entries.map(([id,title,symbol])=>`<button type="button" class="settings-link" data-action="customize" data-section="${id}"><span class="settings-symbol">${icon(symbol)}</span><span>${title}</span>${icon('chevron')}</button>`).join('')}</section>`).join('');
+ return `<section class="desktop-app settings-app" data-app-page="settings">${appPageHeader('系统设置',{backLabel:'返回桌面'})}<div class="settings-list">${groups}</div><p class="settings-version">尘 · v0.2 / 本机前端预览</p></section>`;
 }
