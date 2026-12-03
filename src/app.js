@@ -32,7 +32,7 @@ import { icon } from './icons.js';
 import { launcherIcon } from './launcher-icons.js';
 import { backButton } from './ui.js';
 import { localDate, loadState, saveState, newSession, addDraftMessage, saveMemory, changeMessage } from './store.js';
-import { home, chat, sessions, settings, memory, memoryEditor, sidebar, escape, button } from './views.js';
+import { home, chat, sessions, settings, memory, memoryEditor, sidebar, personaSettings, escape, button } from './views.js';
 let storage;try{storage=localStorage;}catch{storage={getItem:()=>null,setItem:()=>{throw new Error('本机存储不可用');}};}
 let state=loadState(storage), page='home', memoryFilter='all', memorySearch='', toastTimer, composeDraft='';
 const app=document.querySelector('#app'), nav=[['home','home','主页'],['chat','chat','对话'],['memory','memory','记忆'],['app-appearance','appearance','外观'],['settings','settings','设置']];
@@ -56,7 +56,7 @@ const musicApp=createMusicApp({app,getState:()=>state,setState:value=>{state=val
 const promptLibraries=createPromptLibraries({app,getState:()=>state,setState:value=>{state=value;},persist,notify});
 const stickerLibrary=createStickerLibrary({app,getState:()=>state,setState:value=>{state=value;},getUI:()=>chatUI,persist,notify,compressImage});
 const reader=createReader(notify);
-let readerScope='';
+let readerScope='',personaBack='chat';
 function readVoice(button,words){
  const bubble=button.closest('[data-message-id]');
  const index=[...bubble.querySelectorAll('[data-live-voice]')].indexOf(button);
@@ -118,8 +118,8 @@ function render(){
  generation.reconcile();chatUI.generation=generation.view(state.active);
  for(const node of app.querySelectorAll('details')){if(node.open)opened.add(node.id);else opened.delete(node.id);}
  applyAppearance();
- const desktopApp=findApp(page),utilityPage=['memory','settings'].includes(page),immersive=page!=='home';
- const markup=`<div class="shell ${immersive?'immersive':''}"><div class="wallpaper" aria-hidden="true"></div><div class="shell-top-glass" aria-hidden="true"></div><main>${page==='chat'?chat(state,chatUI):page==='sessions'?sessions(state,sessionSearch,oldestFirst):`<div class="page-content ${page==='home'?'home-page':desktopApp||utilityPage?'desktop-app-page':''}">${desktopApp?appView(page,state,page==='app-music'?musicApp.ui:page==='app-gallery'?galleryApp.ui:promptLibraries.ui[desktopApp.icon]||diaryApp.ui):page==='home'?home(state,homeEditor.ui):page==='memory'?memory(state,memoryFilter,memorySearch):page==='settings'?settings(state,backupManager.ui):`<header class="session-header">${backButton('chat','返回对话')}</header>${sessions(state)}`}</div>`}</main>${immersive?'':`<div class="nav-dock"><nav class="bottom-nav" aria-label="桌面快捷栏">${nav.filter(([p])=>p!=='home').map(([p,i,l])=>`<button data-action="${p}" aria-label="${l}" class="dock-launch"><span class="launcher-tile">${launcherIcon(i)}</span></button>`).join('')}</nav></div>`}</div>`;
+ const desktopApp=findApp(page),utilityPage=['memory','settings','persona'].includes(page),immersive=page!=='home';
+ const markup=`<div class="shell ${immersive?'immersive':''}"><div class="wallpaper" aria-hidden="true"></div><div class="shell-top-glass" aria-hidden="true"></div><main>${page==='chat'?chat(state,chatUI):page==='sessions'?sessions(state,sessionSearch,oldestFirst):`<div class="page-content ${page==='home'?'home-page':desktopApp||utilityPage?'desktop-app-page':''}">${desktopApp?appView(page,state,page==='app-music'?musicApp.ui:page==='app-gallery'?galleryApp.ui:promptLibraries.ui[desktopApp.icon]||diaryApp.ui):page==='home'?home(state,homeEditor.ui):page==='memory'?memory(state,memoryFilter,memorySearch):page==='settings'?settings(state,backupManager.ui):page==='persona'?personaSettings(state,personaBack):`<header class="session-header">${backButton('chat','返回对话')}</header>${sessions(state)}`}</div>`}</main>${immersive?'':`<div class="nav-dock"><nav class="bottom-nav" aria-label="桌面快捷栏">${nav.filter(([p])=>p!=='home').map(([p,i,l])=>`<button data-action="${p}" aria-label="${l}" class="dock-launch"><span class="launcher-tile">${launcherIcon(i)}</span></button>`).join('')}</nav></div>`}</div>`;
  // Keep the wallpaper and its backdrop surface mounted between App pages.
  const shell=app.querySelector(':scope>.shell');
  if(shell){
@@ -175,7 +175,7 @@ function goto(next){
  render();
  app.querySelector('.page-content')?.scrollTo(0,0);
  if(changedPage)animatePageEntry(app.querySelector('.shell > main'));
- if(findApp(next)||['memory','settings'].includes(next)){
+ if(findApp(next)||['memory','settings','persona'].includes(next)){
   app.querySelector('.desktop-app-header h1,.music-header h1,.moom-header h1')?.focus({preventScroll:true});
  }
 }
@@ -229,7 +229,7 @@ function handleAction(e){
 
  if(nav.some(n=>n[0]===action)||['sessions','memory'].includes(action))goto(action);
  else if(action==='customize')focusSettings(target.dataset.section||'appearance-settings');
- else if(action==='persona')focusSettings('persona-settings');
+ else if(action==='persona'){rememberSelection();personaBack=page;goto('persona');}
  else if(action==='theme'){state.theme=state.theme==='dark'?'light':'dark';persist();const y=app.querySelector('.page-content').scrollTop;render();app.querySelector('.page-content').scrollTop=y;}
  else if(action==='accent'){state.appearance.accent=target.dataset.color;persist();const y=app.querySelector('.page-content').scrollTop;render();app.querySelector('.page-content').scrollTop=y;}
  else if(action==='clear-image'){const key=target.dataset.key;if(!['wallpaper','splashWallpaper','userAvatar','aiAvatar'].includes(key))return;const previous=state.appearance[key];state.appearance[key]='';if(!persist()){state.appearance[key]=previous;return;}const y=app.querySelector('.page-content').scrollTop;render();app.querySelector('.page-content').scrollTop=y;}

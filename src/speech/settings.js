@@ -18,7 +18,7 @@ function presetForm(kind,preset){
  return `<form data-speech-preset="${escape(id)}" class="speech-preset-form" data-provider="${escape(provider)}">
   <input type="hidden" name="provider" value="${escape(provider)}">
   ${id?'':`<label class="field"><span>供应商模板</span><select data-speech-template><option value="">自定义兼容接口</option>${choices}</select></label>`}
-  <div class="speech-elevenlabs-hint"><p class="hint">模型已设为 Eleven v4。保存并选中后，到「陪伴者」选择音色。</p></div>
+  <div class="speech-elevenlabs-hint"><p class="hint">模型已设为 Eleven v4。保存并选中后，点对话顶部的角色名选择音色。</p></div>
   <label class="field speech-advanced-field"><span>预设名称</span><input name="name" value="${escape(name)}" maxlength="60" required></label>
   <label class="field speech-advanced-field"><span>完整接口地址</span><input type="url" name="endpoint" value="${escape(endpoint)}" placeholder="https://…/v1/audio/${path}" maxlength="2000" required></label>
   <label class="field speech-advanced-field"><span>模型 ID</span><input name="model" maxlength="200" value="${escape(model)}" required></label>
