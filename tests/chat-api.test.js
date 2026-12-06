@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createState,addDraftMessage,newSession,normalizeState,exportData,changeMessage} from '../src/store.js';
-import {newPreset} from '../src/apps/presets/model.js';
-import {buildChatContext,LIVE_OUTPUT_FORMAT,historyStamp,configuredModel} from '../src/chat-api/context.js';
+import {newPreset,LIVE_PROMPT_ID} from '../src/apps/presets/model.js';
+import {buildChatContext,LIVE_OUTPUT_FORMAT,historyStamp,configuredModel,configuredPreset} from '../src/chat-api/context.js';
 import {chatRequest,chatResponse,generateChat} from '../src/chat-api/transport.js';
 import {createChatGeneration} from '../src/chat-api/controller.js';
 
@@ -24,13 +24,18 @@ test('context includes current chat, persona and supported live format, without 
  state.sessions.find(s=>s.id===first).model='model-from-other-provider';assert.equal(configuredModel(state.provider,state.sessions.find(s=>s.id===first)),'test-model');
  assert.notEqual(other.id,first);assert(LIVE_OUTPUT_FORMAT.includes('<live>'));
 });
-test('active preset follows enabled order, expands char/user and supports history depth without executing arbitrary macros',()=>{
- const state=fixture(),preset=newPreset('Test preset');state.promptPresets=[preset];state.activePromptPreset=preset.id;
+test('active preset follows enabled order, toggles live rule, applies session preset and forwards sampling params',()=>{
+ const state=fixture(),preset=newPreset('Test preset');preset.raw.openai_max_tokens=1024;preset.raw.temperature=0.8;preset.raw.top_p=0.95;preset.raw.frequency_penalty=0.2;
+ state.promptPresets=[preset];state.activePromptPreset=preset.id;
  preset.raw.prompts.find(p=>p.identifier==='main').content='Rule for {{char}} and {{user}}';
  preset.raw.prompts.push({identifier:'hidden',role:'system',content:'Disabled rule'},{identifier:'injected',role:'system',content:'Depth rule {{unknown}}',injection_position:1,injection_depth:1});
  preset.raw.prompt_order[0].order.push({identifier:'hidden',enabled:false},{identifier:'injected',enabled:true});
- const context=buildChatContext(state,state.active),text=textOf(context.messages);assert.match(text,/Rule for 尘 and 我/);assert.match(text,/Depth rule \{\{unknown\}\}/);assert.doesNotMatch(text,/Disabled rule/);assert.equal(context.maxTokens,1024);
+ const context=buildChatContext(state,state.active),text=textOf(context.messages);assert.match(text,/Rule for 尘 and 我/);assert.match(text,/Depth rule \{\{unknown\}\}/);assert.match(text,/char：/);assert.doesNotMatch(text,/Disabled rule/);assert.equal(context.maxTokens,1024);assert.equal(context.temperature,0.8);assert.equal(context.topP,0.95);assert.equal(context.frequencyPenalty,0.2);
  assert(context.messages.findIndex(m=>textOf([m]).includes('Depth rule'))<context.messages.findIndex(m=>textOf([m])==='你好'));
+ preset.raw.prompt_order[0].order.find(r=>r.identifier===LIVE_PROMPT_ID).enabled=false;
+ assert.doesNotMatch(textOf(buildChatContext(state,state.active).messages),/【尘 App 正文格式】/);
+ state.sessions[0].presetId='none';assert.equal(configuredPreset(state,state.sessions[0]),null);
+ assert.match(textOf(buildChatContext(state,state.active).messages),/【尘 App 正文格式】/);
 });
 test('context bounds recent messages and images and describes voice/file limitations truthfully',()=>{
  const state=fixture(),s=state.sessions[0];s.messages=[];
@@ -44,8 +49,8 @@ test('OpenAI/DeepSeek, Anthropic and Gemini build the correct authenticated text
  const deep=chatRequest({protocol:'deepseek',baseUrl:''},sample,'fake-key');assert.equal(deep.url,'https://api.deepseek.com/chat/completions');assert.equal(deep.headers.Authorization,'Bearer fake-key');assert.equal(deep.body.max_tokens,1024);assert.equal(deep.body.stream,false);assert.equal(deep.body.messages[1].content[1].image_url.url,'data:image/png;base64,YQ==');
  const open=chatRequest({protocol:'openai',baseUrl:''},sample,'fake-key');assert.equal(open.url,'https://api.openai.com/v1/chat/completions');assert.equal(open.body.max_completion_tokens,1024);
  const relay=chatRequest({protocol:'openai',baseUrl:'https://example.com/proxy/v1'},sample,'fake-key');assert.equal(relay.url,'https://example.com/proxy/v1/chat/completions');assert.equal(relay.body.max_tokens,1024);
- const ant=chatRequest({protocol:'anthropic',baseUrl:''},sample,'fake-key');assert.equal(ant.url,'https://api.anthropic.com/v1/messages');assert.equal(ant.headers['x-api-key'],'fake-key');assert.equal(ant.body.system,'Instructions');assert.equal(ant.body.messages[0].content[1].source.media_type,'image/png');
- const gem=chatRequest({protocol:'gemini',baseUrl:''},{...sample,model:'models/test-model'},'fake-key');assert.equal(gem.url,'https://generativelanguage.googleapis.com/v1beta/models/test-model:generateContent');assert.equal(gem.headers['x-goog-api-key'],'fake-key');assert(!gem.url.includes('fake-key'));assert.equal(gem.body.contents[0].parts[1].inlineData.data,'YQ==');
+ const ant=chatRequest({protocol:'anthropic',baseUrl:''},{...sample,temperature:0.8,topP:0.95},'fake-key');assert.equal(ant.url,'https://api.anthropic.com/v1/messages');assert.equal(ant.headers['x-api-key'],'fake-key');assert.equal(ant.body.system,'Instructions');assert.equal(ant.body.temperature,0.8);assert.equal(ant.body.top_p,undefined);assert.equal(ant.body.messages[0].content[1].source.media_type,'image/png');
+ const gem=chatRequest({protocol:'gemini',baseUrl:''},{...sample,model:'models/test-model',temperature:0.7,topP:0.9},'fake-key');assert.equal(gem.url,'https://generativelanguage.googleapis.com/v1beta/models/test-model:generateContent');assert.equal(gem.headers['x-goog-api-key'],'fake-key');assert(!gem.url.includes('fake-key'));assert.equal(gem.body.generationConfig.temperature,0.7);assert.equal(gem.body.generationConfig.topP,0.9);assert.equal(gem.body.contents[0].parts[1].inlineData.data,'YQ==');
 });
 test('responses retain provider reasoning apart from displayed text and keep safe errors',async()=>{
  const deep=chatResponse('deepseek',{choices:[{message:{content:'```xml\n<live>\nchar：你好\n</live>\n```',reasoning_content:' DeepSeek thought '}}]});

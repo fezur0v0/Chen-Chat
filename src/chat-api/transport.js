@@ -11,7 +11,7 @@ function mergeTurns(messages,convert){
  }
  return turns;
 }
-export function chatRequest(provider,{model,messages,maxTokens=4096},key){
+export function chatRequest(provider,{model,messages,maxTokens=4096,temperature,topP,frequencyPenalty,presencePenalty},key){
  if(!PROVIDER_PROTOCOLS.includes(provider.protocol))throw new ChatAPIError('不支持这个接口类型。');
  if(!key?.trim())throw new ChatAPIError('请先在 API 设置中填写对应的密钥。');
  const base=normalizeEndpoint(provider.baseUrl,provider.protocol),system=messages.filter(m=>m.role==='system').map(m=>textParts(m.content)).join('\n\n');
@@ -19,15 +19,26 @@ export function chatRequest(provider,{model,messages,maxTokens=4096},key){
  if(provider.protocol==='anthropic'){
   url=base+'/messages';headers={...headers,'x-api-key':key.trim(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'};
   body={model,max_tokens:maxTokens,stream:false,system,messages:mergeTurns(messages,p=>p.type==='image'?{type:'image',source:{type:'base64',media_type:p.mediaType,data:p.data}}:{type:'text',text:p.text})};
+  if(temperature!==undefined)body.temperature=Math.min(1,temperature);
+  else if(topP!==undefined)body.top_p=topP;
  }else if(provider.protocol==='gemini'){
   const modelId=model.replace(/^models\//,'');
   url=base+'/models/'+encodeURIComponent(modelId)+':generateContent';headers['x-goog-api-key']=key.trim();
-  body={systemInstruction:{parts:[{text:system}]},contents:mergeTurns(messages,p=>p.type==='image'?{inlineData:{mimeType:p.mediaType,data:p.data}}:{text:p.text}).map(m=>({role:m.role==='assistant'?'model':'user',parts:m.content})),generationConfig:{maxOutputTokens:maxTokens}};
+  const generationConfig={maxOutputTokens:maxTokens};
+  if(temperature!==undefined)generationConfig.temperature=temperature;
+  if(topP!==undefined)generationConfig.topP=topP;
+  if(frequencyPenalty!==undefined)generationConfig.frequencyPenalty=frequencyPenalty;
+  if(presencePenalty!==undefined)generationConfig.presencePenalty=presencePenalty;
+  body={systemInstruction:{parts:[{text:system}]},contents:mergeTurns(messages,p=>p.type==='image'?{inlineData:{mimeType:p.mediaType,data:p.data}}:{text:p.text}).map(m=>({role:m.role==='assistant'?'model':'user',parts:m.content})),generationConfig};
   if(new URL(base).hostname==='generativelanguage.googleapis.com'&&/^gemini-(?:2\.5-(?:pro|flash)|3(?:\.\d+)?-(?:pro|flash)|4-hydrogen)(?:$|-)/.test(modelId))body.generationConfig.thinkingConfig={includeThoughts:true};
  }else{
   url=base+'/chat/completions';headers.Authorization=`Bearer ${key.trim()}`;
   const officialOpenAI=provider.protocol==='openai'&&new URL(base).hostname==='api.openai.com';
   body={model,stream:false,[officialOpenAI?'max_completion_tokens':'max_tokens']:maxTokens,messages:messages.map(m=>({role:m.role,content:m.content.some(p=>p.type==='image')?m.content.map(p=>p.type==='image'?{type:'image_url',image_url:{url:`data:${p.mediaType};base64,${p.data}`}}:{type:'text',text:p.text}):textParts(m.content)}))};
+  if(temperature!==undefined)body.temperature=temperature;
+  if(topP!==undefined)body.top_p=topP;
+  if(frequencyPenalty!==undefined)body.frequency_penalty=frequencyPenalty;
+  if(presencePenalty!==undefined)body.presence_penalty=presencePenalty;
  }
  return {url,headers,body};
 }

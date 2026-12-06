@@ -382,3 +382,9 @@ dialog.provider-picker{position:fixed;inset:auto 0 0;width:min(100%,480px);max-w
 #provider-form [data-provider-status]{min-height:3em;overflow-wrap:anywhere}
 #provider-form input:focus-visible,#provider-form select:focus-visible,#provider-form button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .range-endpoints{margin-top:-3px;color:var(--muted);font-size:10px;font-variant-numeric:lining-nums tabular-nums}.range-help{font-size:11px;line-height:1.6;color:var(--muted)}
+.spark-tray{max-height:min(520px,68dvh)}
+.spark-group+.spark-group{margin-top:14px;padding-top:12px;border-top:1px solid var(--hairline)}
+.spark-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px}
+.spark-group-head>span{font-size:12px;font-weight:550;color:var(--muted)}
+.spark-group-head .text-link{padding:6px 4px;min-height:36px}
+.model-choice[aria-pressed=true]{background:rgb(var(--tint) / .14);border-color:color-mix(in srgb,var(--accent) 42%,var(--line))}

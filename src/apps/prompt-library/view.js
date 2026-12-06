@@ -16,10 +16,11 @@ export function libraryEmpty(symbol,title,description,action='new',label='新建
 export function librarySwitch(action,checked,label,id='') {
  return `<button type="button" class="library-switch" role="switch" aria-checked="${checked}" aria-label="${escape(label)}" data-tool-action="${action}" data-item="${escape(id)}"><span></span></button>`;
 }
-export const libraryHint=()=>`<p class="library-runtime-note">默认预设的启用文本已应用到对话请求，支持基础编排与 {{char}} / {{user}}；其他高级能力尚未接入。</p>`;
+export const libraryHint=()=>`<p class="library-runtime-note">默认预设或对话所选预设中的开启规则、回复上限与常用采样参数会随对话发送。</p>`;
 export function selectField(label,name,value,options) {
  return `<label class="field"><span>${label}</span><select name="${name}">${options.map(([key,title])=>`<option value="${escape(key)}" ${String(value)===String(key)?'selected':''}>${escape(title)}</option>`).join('')}</select></label>`;
 }
 export const contentField=(label,name,value,placeholder='')=>`<label class="field"><span>${label}</span><textarea name="${name}" rows="6" maxlength="32000" placeholder="${escape(placeholder)}">${escape(value||'')}</textarea></label>`;
 export const numericField=(label,name,value,min,max,step=1)=>`<label class="field"><span>${label}</span><input type="number" inputmode="${step==='any'||step<1?'decimal':'numeric'}" name="${name}" min="${min}" max="${max}" step="${step}" value="${escape(value)}" required></label>`;
+export const optionalNumericField=(label,name,value,min,max,step=1,placeholder='留空跟随默认')=>`<label class="field"><span>${label}</span><input type="number" inputmode="${step==='any'||step<1?'decimal':'numeric'}" name="${name}" min="${min}" max="${max}" step="${step}" value="${value===undefined||value===null?'':escape(value)}" placeholder="${escape(placeholder)}"></label>`;
 export const checkedField=(label,name,checked)=>`<label class="library-check"><input type="checkbox" name="${name}" ${checked?'checked':''}><span>${label}</span></label>`;

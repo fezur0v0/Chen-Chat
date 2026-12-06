@@ -12,7 +12,7 @@ export function selectedModels(provider){
 
 export function providerChoices(provider,current){
  const models=selectedModels(provider);current=models.includes(current)?current:provider.model;
- return models.length?models.map(id=>`<button class="model-choice" data-action="select-model" data-model="${escape(id)}"><span>${escape(id)}<small>${id===(current||provider.model)?'当前选择':id===provider.model?'默认模型':'常用模型'}</small></span></button>`).join(''):'<p class="hint">还没有配置模型。</p>';
+ return models.length?models.map(id=>`<button class="model-choice" data-action="select-model" data-model="${escape(id)}" aria-pressed="${id===(current||provider.model)}"><span>${escape(id)}<small>${id===(current||provider.model)?'当前选择':id===provider.model?'默认模型':'常用模型'}</small></span></button>`).join(''):'<p class="hint">还没有配置模型。</p>';
 }
 
 function openModelPicker(form){

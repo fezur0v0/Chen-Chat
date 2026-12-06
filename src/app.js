@@ -245,7 +245,9 @@ function handleAction(e){
  }
  if(action==='configure-speech'){focusSettings('speech-settings');return;}
  if(action==='configure-model'){focusSettings('model-settings');return;}
+ if(action==='open-presets'){chatUI.tray='';goto('app-presets');return;}
  if(action==='select-model'){const session=state.sessions.find(x=>x.id===state.active);session.model=target.dataset.model;persist();chatUI.tray='';render();notify('已保存此对话的模型选择。');return;}
+ if(action==='select-session-preset'){const session=state.sessions.find(x=>x.id===state.active),value=target.dataset.preset||'';if(value)session.presetId=value;else delete session.presetId;persist();chatUI.tray='';render();notify(value==='none'?'此对话已关闭预设。':value?'已切换此对话的预设。':'已改为跟随默认预设。');return;}
 
  if(nav.some(n=>n[0]===action)||['sessions','memory'].includes(action))goto(action);
  else if(action==='customize')focusSettings(target.dataset.section||'appearance-settings');

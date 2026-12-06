@@ -42,7 +42,7 @@ export function normalizeState(s) {
  const sessions = s.sessions.map(x => {
    if (typeof x?.id !== 'string' || ids.has(x.id) || typeof x.title !== 'string' || !Array.isArray(x.messages)) throw new Error('会话数据损坏');
    ids.add(x.id);
-   return { id:x.id, title:text(x.title,'新的对话',80), created:Number.isFinite(x.created)?x.created:Date.now(), pinned:x.pinned===true,branchedFrom:text(x.branchedFrom,'',100),model:text(x.model,'',200), messages:x.messages.map(m=>{
+   return { id:x.id, title:text(x.title,'新的对话',80), created:Number.isFinite(x.created)?x.created:Date.now(), pinned:x.pinned===true,branchedFrom:text(x.branchedFrom,'',100),model:text(x.model,'',200),...(text(x.presetId,'',100)?{presetId:text(x.presetId,'',100)}:{}), messages:x.messages.map(m=>{
      if (typeof m?.text !== 'string') throw new Error('消息数据损坏');
      return { id:text(m.id,crypto.randomUUID(),100), role:m.role==='assistant'?'assistant':'user', text:text(m.text,'',m.role==='assistant'?60000:12000), time:Number.isFinite(m.time)?m.time:Date.now(),status:'local',storyLink:normalizeStoryLink(m.storyLink),reasoningSummary:text(m.reasoningSummary,'',30000),reasoningText:m.role==='assistant'?text(m.reasoningText,'',30000):'',reasoningStatus:m.role==='assistant'&&m.reasoningStatus==='thinking'?'thinking':'',reasoningDurationMs:Number.isFinite(m.reasoningDurationMs)&&m.reasoningDurationMs>=0?Math.min(3600000,m.reasoningDurationMs):null,replyTo:normalizeReply(m.replyTo),model:text(m.model,'',200),attachments:normalizeAttachments(m.attachments),...normalizeTransferFields(m) };
    }) };
@@ -96,7 +96,7 @@ export function changeMessage(state,id,operation,value='') {
  if(operation==='edit'){const next=value.trim();if(!next&&!message.attachments?.length)throw new Error('消息不能为空');message.text=next.slice(0,12000);}
  else if(operation==='rollback')session.messages=session.messages.slice(0,index+1);
  else if(operation==='delete')session.messages.splice(index,1);
- else if(operation==='branch'){const branch={id:crypto.randomUUID(),title:(session.title+' · 分支').slice(0,80),created:Date.now(),pinned:false,model:session.model||'',branchedFrom:session.id,messages:structuredClone(session.messages.slice(0,index+1))};state.sessions.unshift(branch);state.active=branch.id;return branch;}
+ else if(operation==='branch'){const branch={id:crypto.randomUUID(),title:(session.title+' · 分支').slice(0,80),created:Date.now(),pinned:false,model:session.model||'',...(session.presetId?{presetId:session.presetId}:{}),branchedFrom:session.id,messages:structuredClone(session.messages.slice(0,index+1))};state.sessions.unshift(branch);state.active=branch.id;return branch;}
  else throw new Error('未知操作');
  return message;
 }
