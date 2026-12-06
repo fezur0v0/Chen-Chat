@@ -4,7 +4,7 @@ export const button = (action, symbol, label, extra = '') => `<button type="butt
 export function sidebarButton(action,label,{actionAttribute='data-action',expanded,controls=''}={}) {
  return `<button type="button" class="nav-sidebar" ${actionAttribute}="${escape(action)}" aria-label="${escape(label)}"${expanded===undefined?'':` aria-expanded="${expanded}"`}${controls?` aria-controls="${escape(controls)}"`:''}>${icon('sidebar')}</button>`;
 }
-export function sidebarHeader(state,{title=state.home.userName,subtitle='属于你的安静角落',closeAction='close-sidebar',actionAttribute='data-action'}={}) {
+export function sidebarHeader(state,{title=state.home.userName,subtitle='',closeAction='close-sidebar',actionAttribute='data-action'}={}) {
  return `<div class="sidebar-profile">${avatar(state,'user')}<div><strong>${escape(title)}</strong>${subtitle?`<small>${escape(subtitle)}</small>`:''}</div>${sidebarButton(closeAction,'收起侧边栏',{actionAttribute})}</div>`;
 }
 export function sidebarNavigation(items,{current='',actionAttribute='data-action'}={}) {
