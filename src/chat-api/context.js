@@ -56,7 +56,14 @@ export function buildChatContext(state,sessionId){
  }
  if(!history.length||history.at(-1).role!=='user')throw new Error('请先发送一条用户消息，再生成回复。');
  const userLine=`角色称呼：${char}\n用户称呼：${user}`;
- const personaText=state.persona?.prompt?.trim()?`角色设定：\n${expand(state.persona.prompt)}`:'';
+ const profileBits=[
+  state.persona?.gender?`性别：${state.persona.gender}`:'',
+  state.persona?.nickname?`昵称：${state.persona.nickname}`:'',
+  state.persona?.birthday?`生日：${state.persona.birthday}`:'',
+ ].filter(Boolean).join(' · ');
+ const rawPersona=state.persona?.prompt?.trim()?expand(state.persona.prompt):'';
+ const personaBody=[profileBits,rawPersona].filter(Boolean).join('\n');
+ const personaText=personaBody?`角色设定：\n${personaBody}`:'';
  const presetHasLivePrompt=Boolean(preset&&raw.prompts.some(p=>p.identifier===LIVE_PROMPT_ID));
  const before=[],injections=[];
  let hasHistory=false,hasPersonaDesc=false,hasCharDesc=false;

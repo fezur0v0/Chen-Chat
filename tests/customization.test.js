@@ -69,3 +69,21 @@ test('splash wallpaper migrates legacy images and stays independent through relo
  restored.appearance.splashWallpaper='javascript:alert(1)';
  assert.equal(normalizeState(restored).appearance.splashWallpaper,'');
 });
+
+import { saveCharacterCard, selectCharacterCard, deleteCharacterCard, characterCards } from '../src/apps/archives/model.js';
+import { buildChatContext } from '../src/chat-api/context.js';
+test('archives character cards sync active avatar/persona, include profile fields in chat context and survive backup',()=>{
+ const state=createState(),av1='data:image/png;base64,YXYx',av2='data:image/jpeg;base64,YXYy',pt1='data:image/webp;base64,cHQx';
+ assert.equal(characterCards(state)[0].name,'尘');
+ const first=saveCharacterCard(state,{id:'persona-default',name:'傅衍',gender:'男',nickname:'哥哥',birthday:'11月24日',prompt:'外冷内热',avatar:av1,portrait:pt1,makeActive:true});
+ assert.equal(state.persona.name,'傅衍');assert.equal(state.persona.gender,'男');assert.equal(state.appearance.aiAvatar,av1);
+ const second=saveCharacterCard(state,{name:'祁玉',gender:'男',nickname:'小玉',birthday:'03月15日',prompt:'温和清朗',avatar:av2,portrait:'',makeActive:false});
+ assert.equal(state.persona.name,'傅衍');assert.equal(state.appearance.aiAvatar,av1);
+ selectCharacterCard(state,second.id);assert.equal(state.persona.name,'祁玉');assert.equal(state.appearance.aiAvatar,av2);
+ state.provider.model='test-model';state.sessions[0].messages.push({id:'u1',role:'user',text:'你好',time:1});
+ const ctxText=buildChatContext(state,state.active).messages.map(m=>m.content.map(p=>p.text||'').join('\n')).join('\n');
+ assert.match(ctxText,/性别：男/);assert.match(ctxText,/昵称：小玉/);assert.match(ctxText,/生日：03月15日/);
+ const restored=normalizeState(JSON.parse(JSON.stringify(state)));
+ assert.equal(restored.characters.length,2);assert.equal(restored.activeCharacter,second.id);assert.equal(restored.characters.find(c=>c.id===first.id).portrait,pt1);
+ deleteCharacterCard(restored,second.id);assert.equal(restored.persona.name,'傅衍');assert.equal(restored.appearance.aiAvatar,av1);
+});

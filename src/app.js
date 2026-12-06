@@ -13,6 +13,8 @@ import {createBackupManager} from './backup/controller.js';
 import {musicFile} from './apps/music/files.js';
 import {voiceFile} from './chat-content/voice-files.js';
 import {createGalleryApp} from './apps/gallery/controller.js';
+import {createArchivesApp} from './apps/archives/controller.js';
+import {syncGlobalToActiveCharacter} from './apps/archives/model.js';
 import {createChatMedia} from './chat-content/controller.js';
 import {makeReply} from './chat-content/model.js';
 import {settleTransfer} from './chat-content/transfers.js';
@@ -47,6 +49,7 @@ let expressionClosing=false,expressionRevision=0;
 const dialog=document.createElement('dialog');dialog.id='memory-dialog';dialog.className='glass';document.body.append(dialog);
 const homeEditor=createHomeEditor({app,getState:()=>state,setState:value=>{state=value;},persist,renderHome,notify,compressImage,openApp:goto});
 const galleryApp=createGalleryApp({app,getState:()=>state,setState:value=>{state=value;},persist,notify,compressImage,render:()=>render()});
+const archivesApp=createArchivesApp({app,getState:()=>state,setState:value=>{state=value;},persist,notify,compressImage,render:()=>render()});
 const diaryApp=createDiaryApp({app,getState:()=>state,setState:value=>{state=value;},persist,notify,compressImage});
 const ledgerApp=createLedgerApp({app,notify});
 const forumApp=createForumApp({app,getState:()=>state,persist,notify,compressImage});
@@ -65,7 +68,7 @@ function readVoice(button,words){
 }
 const chatMedia=createChatMedia({app,getState:()=>state,getUI:()=>chatUI,isChat:()=>page==='chat',render,notify,sendVoice,insertTranscript,persist,readVoice});
 const generation=createChatGeneration({getState:()=>state,setState:value=>{state=value;},persist,render:renderGeneration});
-const backupManager=createBackupManager({app,getState:()=>state,storage,media:{music:musicFile,voice:voiceFile},persist,notify,applyRestored,canStart:()=>!musicApp.ui.busy&&!galleryApp.ui.busy&&!chatUI.voiceBusy&&!chatUI.voiceRecording&&!generation.isBusy()});
+const backupManager=createBackupManager({app,getState:()=>state,storage,media:{music:musicFile,voice:voiceFile},persist,notify,applyRestored,canStart:()=>!musicApp.ui.busy&&!galleryApp.ui.busy&&!archivesApp.ui.busy&&!chatUI.voiceBusy&&!chatUI.voiceRecording&&!generation.isBusy()});
 const sidebarItemMenu=createSidebarItemMenu({getState:()=>state,setState:value=>{state=value;},persist,notify,onChange:({kind,id,operation,previousActive})=>{if(kind==='session'&&operation==='delete'&&previousActive===id){composeDraft='';chatUI.attachments=[];chatUI.replyTo=null;composerSession=state.active;}render();}});
 function notify(value){const n=document.querySelector('#notice');n.textContent=value;n.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.classList.remove('visible'),3500);}
 function persist(){try{saveState(storage,state);return true;}catch{notify('本机存储不足或不可用。修改尚未保存，请导出备份或换一张更小的图片。');return false;}}
@@ -134,7 +137,7 @@ function render(){
  for(const node of app.querySelectorAll('details')){if(node.open)opened.add(node.id);else opened.delete(node.id);}
  applyAppearance();
  const desktopApp=findApp(page),utilityPage=['memory','settings','persona'].includes(page),immersive=page!=='home';
- const markup=`<div class="shell ${immersive?'immersive':''}"><div class="wallpaper" aria-hidden="true"></div><div class="shell-top-glass" aria-hidden="true"></div><main>${page==='chat'?chat(state,chatUI):page==='sessions'?sessions(state,sessionSearch,oldestFirst):`<div class="page-content ${page==='home'?'home-page':desktopApp||utilityPage?'desktop-app-page':''}">${desktopApp?appView(page,state,page==='app-music'?musicApp.ui:page==='app-gallery'?galleryApp.ui:promptLibraries.ui[desktopApp.icon]||diaryApp.ui):page==='home'?home(state,homeEditor.ui):page==='memory'?memory(state,memoryFilter,memorySearch):page==='settings'?settings(state,backupManager.ui,settingsSection):page==='persona'?personaSettings(state,personaBack):`<header class="session-header">${backButton('chat','返回对话')}</header>${sessions(state)}`}</div>`}</main>${immersive?'':`<div class="nav-dock"><nav class="bottom-nav" aria-label="桌面快捷栏">${nav.filter(([p])=>p!=='home').map(([p,i,l])=>`<button data-action="${p}" aria-label="${l}" class="dock-launch"><span class="launcher-tile">${launcherIcon(i)}</span></button>`).join('')}</nav></div>`}</div>`;
+ const markup=`<div class="shell ${immersive?'immersive':''}"><div class="wallpaper" aria-hidden="true"></div><div class="shell-top-glass" aria-hidden="true"></div><main>${page==='chat'?chat(state,chatUI):page==='sessions'?sessions(state,sessionSearch,oldestFirst):`<div class="page-content ${page==='home'?'home-page':desktopApp||utilityPage?'desktop-app-page':''}">${desktopApp?appView(page,state,page==='app-music'?musicApp.ui:page==='app-gallery'?galleryApp.ui:page==='app-archives'?archivesApp.ui:promptLibraries.ui[desktopApp.icon]||diaryApp.ui):page==='home'?home(state,homeEditor.ui):page==='memory'?memory(state,memoryFilter,memorySearch):page==='settings'?settings(state,backupManager.ui,settingsSection):page==='persona'?personaSettings(state,personaBack):`<header class="session-header">${backButton('chat','返回对话')}</header>${sessions(state)}`}</div>`}</main>${immersive?'':`<div class="nav-dock"><nav class="bottom-nav" aria-label="桌面快捷栏">${nav.filter(([p])=>p!=='home').map(([p,i,l])=>`<button data-action="${p}" aria-label="${l}" class="dock-launch"><span class="launcher-tile">${launcherIcon(i)}</span></button>`).join('')}</nav></div>`}</div>`;
  // Keep the wallpaper and its backdrop surface mounted between App pages.
  const shell=app.querySelector(':scope>.shell');
  if(shell){
@@ -180,6 +183,7 @@ function goto(next,section=''){
  homeEditor.exit();
  if(next==='app-diary'&&page!=='app-diary')diaryApp.openHome();
  if(next==='app-gallery')galleryApp.openHome();
+ if(next==='app-archives'&&page!=='app-archives')archivesApp.reset();
  if(next==='app-ledger'&&page!=='app-ledger')ledgerApp.openHome();
  if(next==='app-forum'&&page!=='app-forum')forumApp.openHome();
  if(next==='app-phone'&&page!==next)phoneApp.openHome();
@@ -202,7 +206,7 @@ function goto(next,section=''){
 function focusSettings(id){if(id==='appearance-settings')goto('app-appearance');else goto('settings',id);}
 function showMemoryEditor(item,source=''){dialog.innerHTML=memoryEditor(item,source);dialog.showModal();dialog.querySelector('[name=title]').focus();}
 function closeModal(){dialog.close();}
-function applyRestored(next){reader.stop();generation.reset();sidebarItemMenu.reset();chatMedia.reset();stickerLibrary.reset();galleryApp.reset();musicApp.reset();state=next;composeDraft='';chatUI={tray:'',tab:'stickers',attachments:[]};memorySearch='';memoryFilter='all';goto('settings','storage-settings');}
+function applyRestored(next){reader.stop();generation.reset();sidebarItemMenu.reset();chatMedia.reset();stickerLibrary.reset();galleryApp.reset();archivesApp.reset();musicApp.reset();state=next;composeDraft='';chatUI={tray:'',tab:'stickers',attachments:[]};memorySearch='';memoryFilter='all';goto('settings','storage-settings');}
 
 function validEndpoint(value){if(!value)return true;try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash;}catch{return false;}}
 function handleAction(e){
@@ -254,7 +258,7 @@ function handleAction(e){
  else if(action==='persona'){rememberSelection();personaBack=page;goto('persona');}
  else if(action==='theme'){state.theme=state.theme==='dark'?'light':'dark';persist();const y=app.querySelector('.page-content').scrollTop;render();app.querySelector('.page-content').scrollTop=y;}
  else if(action==='accent'){state.appearance.accent=target.dataset.color;persist();const y=app.querySelector('.page-content').scrollTop;render();app.querySelector('.page-content').scrollTop=y;}
- else if(action==='clear-image'){const key=target.dataset.key;if(!['wallpaper','splashWallpaper','userAvatar','aiAvatar'].includes(key))return;const previous=state.appearance[key];state.appearance[key]='';if(!persist()){state.appearance[key]=previous;return;}const y=app.querySelector('.page-content').scrollTop;render();app.querySelector('.page-content').scrollTop=y;}
+ else if(action==='clear-image'){const key=target.dataset.key;if(!['wallpaper','splashWallpaper','userAvatar','aiAvatar'].includes(key))return;const snapshot=structuredClone(state);state.appearance[key]='';if(key==='aiAvatar')syncGlobalToActiveCharacter(state);if(!persist()){state=snapshot;return;}const y=app.querySelector('.page-content').scrollTop;render();app.querySelector('.page-content').scrollTop=y;}
  else if(action==='mood'){const name=acceptedHomeMood(target.dataset.mood,diaryMoods(state));if(!name)return;state.home.mood=name;persist();render();}
  else if(action==='new'){newSession(state);composeDraft='';chatUI.attachments=[];chatUI.replyTo=null;persist();goto('chat');app.querySelector('[name=message]').focus();}
  else if(action==='delete-session'){if(!confirm('删除这段会话？已收藏的记忆会保留。'))return;if(state.active===target.dataset.id){composeDraft='';chatUI.attachments=[];chatUI.replyTo=null;}state.sessions=state.sessions.filter(s=>s.id!==target.dataset.id);if(!state.sessions.length)newSession(state);if(!state.sessions.some(s=>s.id===state.active))state.active=state.sessions[0].id;persist();render();}
@@ -299,7 +303,7 @@ app.addEventListener('submit',e=>{
   form.elements.model.value=state.featureApis[key].model;
   notify('功能配置已保存。');
  }
- else if(form.getAttribute('id')==='persona-form'){if(!data.name.trim())return notify('请填写 AI 名字。');state.persona={...state.persona,name:data.name.trim().slice(0,40),prompt:data.prompt};saveNotice('角色已保存。');}
+ else if(form.getAttribute('id')==='persona-form'){if(!data.name.trim())return notify('请填写 AI 名字。');const snapshot=structuredClone(state);state.persona={...state.persona,name:data.name.trim().slice(0,40),prompt:data.prompt};syncGlobalToActiveCharacter(state);if(!persist()){state=snapshot;return;}notify('角色已保存。');}
  else if(form.getAttribute('id')==='plugin-form'){if(!data.name.trim()||!data.url.trim())return notify('请填写名称和服务地址。');if(!validEndpoint(data.url.trim()))return notify('请使用不含密钥、查询参数或账号信息的 HTTPS 地址。');const p={id:data.id||crypto.randomUUID(),name:data.name.trim().slice(0,80),type:data.type,url:data.url.trim()},i=state.plugins.findIndex(x=>x.id===p.id);if(i<0)state.plugins.push(p);else state.plugins[i]=p;saveNotice('配置已保存，插件运行尚未接入。');render();}
 });
 app.addEventListener('input',e=>{
@@ -330,8 +334,8 @@ app.addEventListener('change',async e=>{
  }
  if(['accent','blur','opacity'].includes(t.name)&&t.closest('#appearance-settings'))persist();
  if(t.dataset.image && t.files[0]){
-   const key=t.dataset.image;if(!['wallpaper','splashWallpaper','userAvatar','aiAvatar'].includes(key))return;const previous=state.appearance[key];
-   try{const data=await compressImage(t.files[0],['wallpaper','splashWallpaper'].includes(key)?1440:256);state.appearance[key]=data;if(!persist()){state.appearance[key]=previous;return;}const y=app.querySelector('.page-content').scrollTop;render();app.querySelector('.page-content').scrollTop=y;notify('图片已保存。');}catch(error){notify(error.message);}
+   const key=t.dataset.image;if(!['wallpaper','splashWallpaper','userAvatar','aiAvatar'].includes(key))return;const snapshot=structuredClone(state);
+   try{const data=await compressImage(t.files[0],['wallpaper','splashWallpaper'].includes(key)?1440:256);state.appearance[key]=data;if(key==='aiAvatar')syncGlobalToActiveCharacter(state);if(!persist()){state=snapshot;return;}const y=app.querySelector('.page-content').scrollTop;render();app.querySelector('.page-content').scrollTop=y;notify('图片已保存。');}catch(error){notify(error.message);}
  }
 
 });

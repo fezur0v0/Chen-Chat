@@ -22,7 +22,7 @@ export function appView(id,state,ui) {
  if(app.icon==='forum')return '<section class="desktop-app forum-app" data-app-page="app-forum"></section>';
  if(app.icon==='memory')return memory(state);
  if(app.icon==='diary')return `<section class="desktop-app diary-app" data-app-page="${app.id}" data-diary-owner="${diaryOwner(ui?.owner)}" data-diary-screen="${['cover','entries','detail','compose'].includes(ui?.screen)?ui.screen:'entries'}">${diaryHeader(state,ui)}<div class="desktop-app-body">${diary(state,ui)}</div></section>`;
- if(['music','worldbook','presets','gallery'].includes(app.icon))return `<section class="desktop-app ${app.icon}-app" data-app-page="${app.id}">${views[app.icon](state,ui)}</section>`;
+ if(['music','worldbook','presets','gallery','archives'].includes(app.icon))return `<section class="desktop-app ${app.icon}-app" data-app-page="${app.id}">${views[app.icon](state,ui)}</section>`;
  if(app.icon==='ledger')return `<section class="desktop-app ledger-app" data-app-page="${app.id}">${appPageHeader(app.name)}<div class="desktop-app-body">${views.ledger()}</div></section>`;
  return `<section class="desktop-app ${app.icon}-app" data-app-page="${app.id}">${appPageHeader(app.name)}${app.icon==='diary'?'':`<p class="desktop-app-intro">${escape(app.subtitle)}</p>`}<div class="desktop-app-body">${views[app.icon](state,ui)}</div></section>`;
 }
