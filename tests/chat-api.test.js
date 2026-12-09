@@ -30,7 +30,7 @@ test('active preset follows enabled order, toggles live rule, applies session pr
  preset.raw.prompts.find(p=>p.identifier==='main').content='Rule for {{char}} and {{user}}';
  preset.raw.prompts.push({identifier:'hidden',role:'system',content:'Disabled rule'},{identifier:'injected',role:'system',content:'Depth rule {{unknown}}',injection_position:1,injection_depth:1});
  preset.raw.prompt_order[0].order.push({identifier:'hidden',enabled:false},{identifier:'injected',enabled:true});
- const context=buildChatContext(state,state.active),text=textOf(context.messages);assert.match(text,/Rule for 尘 and 我/);assert.match(text,/Depth rule \{\{unknown\}\}/);assert.match(text,/char：/);assert.doesNotMatch(text,/Disabled rule/);assert.equal(context.maxTokens,1024);assert.equal(context.temperature,0.8);assert.equal(context.topP,0.95);assert.equal(context.frequencyPenalty,0.2);
+ const context=buildChatContext(state,state.active),text=textOf(context.messages);assert.match(text,/Rule for 尘 and user/);assert.match(text,/Depth rule \{\{unknown\}\}/);assert.match(text,/char：/);assert.doesNotMatch(text,/Disabled rule/);assert.equal(context.maxTokens,1024);assert.equal(context.temperature,0.8);assert.equal(context.topP,0.95);assert.equal(context.frequencyPenalty,0.2);
  assert(context.messages.findIndex(m=>textOf([m]).includes('Depth rule'))<context.messages.findIndex(m=>textOf([m])==='你好'));
  preset.raw.prompt_order[0].order.find(r=>r.identifier===LIVE_PROMPT_ID).enabled=false;
  assert.doesNotMatch(textOf(buildChatContext(state,state.active).messages),/【尘 App 正文格式】/);

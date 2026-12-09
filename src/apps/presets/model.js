@@ -164,6 +164,14 @@ export function movePrompt(preset,id,delta){
  order.splice(target,0,row);
  return true;
 }
+export function savePromptPlacement(preset,id,position,enabled) {
+ const order=mutableOrder(preset),prior=order.find(item=>item.identifier===id);
+ const next=order.filter(item=>item.identifier!==id);
+ const index=Math.min(next.length,Math.max(0,(Number(position)||1)-1));
+ next.splice(index,0,{...prior,identifier:id,enabled});
+ order.splice(0,order.length,...next);
+ return id;
+}
 export function savePrompt(preset,id,data) {
  const old=preset.raw.prompts.find(prompt=>prompt.identifier===id);
  if(old?.marker)throw new Error('这个位置由上下文自动填充。');
@@ -172,26 +180,31 @@ export function savePrompt(preset,id,data) {
  id=old?.identifier||crypto.randomUUID();
  const prompt={...old,identifier:id,name:text(data.name,'',80).trim(),role:['system','user','assistant'].includes(data.role)?data.role:'system',content:text(data.content),injection_position:Number(data.injection_position)===1?1:0,injection_depth:Math.min(100,Math.max(0,Number(data.depth)||0)),injection_order:Math.min(9999,Math.max(0,Number(data.order)||0))};
  if(old)preset.raw.prompts[preset.raw.prompts.indexOf(old)]=prompt;else preset.raw.prompts.push(prompt);
- const order=mutableOrder(preset),prior=order.find(item=>item.identifier===id),next=order.filter(item=>item.identifier!==id);
- const position=Math.min(next.length,Math.max(0,(Number(data.position)||1)-1));next.splice(position,0,{...prior,identifier:id,enabled:data.enabled==='on'});order.splice(0,order.length,...next);return id;
+ return savePromptPlacement(preset,id,data.position,data.enabled==='on');
 }
-const paramBounds=[
- ['temperature',0,2],
- ['top_p',0,1],
- ['openai_max_tokens',1,200000],
- ['frequency_penalty',-2,2],
- ['presence_penalty',-2,2],
- ['openai_max_context',1,2000000],
+export const PRESET_PARAMETERS=[
+ {key:'temperature',label:'温度 Temperature',min:0,max:2,step:.01,fallback:.7},
+ {key:'top_p',label:'Top P',min:0,max:1,step:.01,fallback:1},
+ {key:'openai_max_tokens',label:'最大 Tokens',min:1,max:200000,sliderMax:8192,step:1,fallback:4096},
+ {key:'frequency_penalty',label:'频率惩罚',min:-2,max:2,step:.01,fallback:0},
+ {key:'presence_penalty',label:'存在惩罚',min:-2,max:2,step:.01,fallback:0},
+ {key:'openai_max_context',label:'上下文容量',min:1,max:2000000,sliderMax:128000,step:1,fallback:20000},
 ];
+export function presetParameterValue(raw,key) {
+ const value=raw[key];
+ if(value==null||String(value).trim()==='')return null;
+ const number=Number(value);
+ return Number.isFinite(number)?number:null;
+}
 export function saveParameters(preset,data) {
  const updates=[],removals=[];
- for(const [key,min,max] of paramBounds){
+ for(const {key,min,max,step} of PRESET_PARAMETERS){
   if(!Object.hasOwn(data,key))continue;
   const rawValue=String(data[key]??'').trim();
   if(!rawValue){removals.push(key);continue;}
   const value=Number(rawValue);
   if(!Number.isFinite(value)||value<min||value>max)throw new Error('请检查参数范围。');
-  updates.push([key,key==='openai_max_tokens'||key==='openai_max_context'?Math.floor(value):value]);
+  updates.push([key,step===1?Math.floor(value):value]);
  }
  for(const key of removals)delete preset.raw[key];
  for(const [key,value] of updates)preset.raw[key]=value;

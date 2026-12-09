@@ -5,6 +5,7 @@
 @import './presets/style.css';
 @import './worldbook/style.css';
 @import './archives/style.css';
+@import './me/style.css';
 @import './ledger/style.css';
 @import './appearance/style.css';
 @import './takeaway/style.css';
@@ -15,8 +16,14 @@
 .home-app{min-width:0;--app-line:var(--ink)}
 .home-app-launch{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;border:0;background:none;padding:4px 0 0;color:var(--app-line);border-radius:18px;font-family:var(--font-ui)}
 
-.home-app .home-app-name,.home-app-launch .home-app-name{color:#fff;font-size:clamp(10px,3.2cqw,12px);font-weight:500;line-height:1.2;white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke:.6px rgb(34 40 52 / .26);text-shadow:0 1px 2px rgb(24 30 42 / .28),0 0 4px rgb(24 30 42 / .12)}
-:root[data-theme=dark] .home-app .home-app-name,:root[data-theme=dark] .home-app-launch .home-app-name{-webkit-text-stroke-color:rgb(0 0 0 / .38);text-shadow:0 1px 2.5px rgb(0 0 0 / .45)}
+.home-app .home-app-name,.home-app-launch .home-app-name{
+ color:#fff;font-size:clamp(10px,3.2cqw,12px);font-weight:400;line-height:1.2;white-space:nowrap;
+ paint-order:stroke fill;-webkit-text-stroke:.55px rgb(53 67 86 / .36);
+ text-shadow:0 1px 1px rgb(49 62 82 / .53),0 1px 3px rgb(49 62 82 / .29)
+}
+:root[data-theme=dark] :is(.home-app,.home-app-launch) .home-app-name{
+ -webkit-text-stroke-color:rgb(15 19 27 / .48);text-shadow:0 1px 1px rgb(9 14 23 / .58),0 1px 3px rgb(9 14 23 / .35)
+}
 
 .home-editing .home-app .widget-remove{width:44px;height:44px;top:-12px;left:-12px}.home-app .widget-remove svg{width:13px;height:13px}
 .desktop-app-page{padding-top:0!important;padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}

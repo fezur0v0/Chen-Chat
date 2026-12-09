@@ -1,7 +1,7 @@
 import { icon } from '../../icons.js';
-import { escape,field } from '../../ui.js';
-import { CORE_PROMPTS,LIVE_PROMPT_ID,promptOrder,detectPromptConflict,presetConflicts } from './model.js';
-import { libraryHeader,libraryHero,libraryToolbar,libraryEmpty,toolButton,librarySwitch,libraryHint,selectField,contentField,numericField,optionalNumericField,checkedField,libraryIcon } from '../prompt-library/view.js';
+import { backButton,escape,field } from '../../ui.js';
+import { CORE_PROMPTS,LIVE_PROMPT_ID,promptOrder,detectPromptConflict,PRESET_PARAMETERS,presetParameterValue } from './model.js';
+import { toolButton,libraryIcon,librarySwitch,selectField,contentField,numericField,checkedField } from '../prompt-library/view.js';
 
 function markerSubtitle(id){
  if(id==='chatHistory')return '自动放入最近聊天记录';
@@ -11,53 +11,81 @@ function markerSubtitle(id){
  return '酒馆位置标记 · 暂留位置';
 }
 
-function promptSubtitle(prompt,item){
- if(prompt.marker)return markerSubtitle(prompt.identifier);
- const parts=[];
- if(prompt.identifier===LIVE_PROMPT_ID)parts.push('自带气泡规则');
- else parts.push(prompt.role==='user'?'用户 · User':prompt.role==='assistant'?'助手 · Assistant':'系统 · System');
- if(Number(prompt.injection_position)===1)parts.push(`聊天内 · 深度 ${Number(prompt.injection_depth)||0}`);
- if(!prompt.content?.trim())parts.push('空内容');
- const conflict=item?.enabled!==false?detectPromptConflict(prompt):'';
- if(conflict)parts.push(conflict);
- return parts.join(' · ');
+export function visiblePreset(state,ui={}) {
+ return state.promptPresets?.find(item=>item.id===ui.selected)
+  ||state.promptPresets?.find(item=>item.id===state.activePromptPreset)
+  ||state.promptPresets?.[0];
+}
+
+const promptName=prompt=>prompt.name||CORE_PROMPTS[prompt.identifier]||'未命名提示词';
+
+function presetHeader(preset) {
+ return `<header class="desktop-app-header app-topbar preset-header">${backButton('home','返回主页')}<h1 tabindex="-1">预设</h1>${preset?toolButton('preset-picker',preset.name,'chevron','class="preset-picker" aria-haspopup="dialog" title="'+escape(preset.name)+'"'):''}${toolButton('preset-menu','预设操作','more','class="library-icon" aria-haspopup="dialog"')}</header>`;
+}
+
+function promptRow(prompt,item) {
+ const id=escape(prompt.identifier),name=promptName(prompt);
+ const grip=item?`<button type="button" class="preset-grip" data-preset-grip aria-label="调整 ${escape(name)} 的编排位置" data-tool-action="edit-prompt" data-item="${id}"><span aria-hidden="true"></span></button>`:'';
+ return `<div class="preset-prompt-row" ${item?`data-prompt-id="${id}"`:''}>${grip}${toolButton('edit-prompt',name,'',`class="preset-prompt-name" data-item="${id}"`)}${item?librarySwitch('toggle-prompt',item.enabled!==false,'启用 '+name,prompt.identifier):toolButton('edit-prompt','加入编排','plus',`class="library-icon" data-item="${id}"`)}</div>`;
+}
+
+export function presetPicker(items,preset,activeId) {
+ return `<div class="preset-choice-list">${items.map(item=>toolButton('open',item.name,item.id===preset?.id?'check':'',`data-item="${escape(item.id)}" ${item.id===preset?.id?'aria-current="true"':''} ${item.id===activeId?'data-default-preset':''}`)).join('')}</div>`;
+}
+
+export function presetMenu(preset,activeId) {
+ const isDefault=preset?.id===activeId;
+ const options=[['new','新建预设','plus'],['import','导入酒馆预设','download']];
+ if(preset)options.push(['select-preset',isDefault?'取消默认预设':'设为默认预设','check'],['manage','管理当前预设','edit']);
+ return `<div class="preset-menu-list">${options.map(([action,label,symbol])=>toolButton(action,label,symbol)).join('')}</div>`;
+}
+
+function parameterSlider(raw,{key,label,min,max,sliderMax,step,fallback}) {
+ const value=presetParameterValue(raw,key),limit=Math.min(max,Math.max(sliderMax??max,value??min));
+ const display=value??'全局';
+ return `<div class="preset-parameter" data-preset-parameter="${key}">
+  <div class="preset-parameter-heading"><label for="preset-parameter-${key}">${label}</label><span class="preset-parameter-reading"><span data-parameter-value ${value===null?'data-global':''}>${display}</span><button type="button" class="preset-parameter-clear" data-tool-action="reset-parameter" data-item="${key}" aria-label="${label} 恢复全局" ${value===null?'hidden':''}>${icon('close')}</button></span></div>
+  <input type="range" id="preset-parameter-${key}" name="${key}" min="${min}" max="${limit}" step="${step}" value="${value??fallback}" data-parameter-fallback="${fallback}" aria-valuetext="${display}">
+ </div>`;
 }
 
 export function presets(state,ui={}) {
- const items=state.promptPresets||[],preset=items.find(item=>item.id===ui.selected),query=(ui.search||'').trim().toLocaleLowerCase();
- if(preset){
-  const order=promptOrder(preset),rows=order.map(item=>({item,prompt:preset.raw.prompts.find(prompt=>prompt.identifier===item.identifier)})).filter(row=>row.prompt),unused=preset.raw.prompts.filter(prompt=>!order.some(item=>item.identifier===prompt.identifier)),tab=ui.tab||'prompts';
-  const conflicts=presetConflicts(preset),conflictIds=new Set(conflicts.map(c=>c.identifier));
-  const filter=ui.filter==='conflict'&&!conflicts.length?'all':(ui.filter||'all');
-  const visibleRows=rows.filter(({item,prompt})=>filter==='enabled'?item.enabled!==false:filter==='conflict'?conflictIds.has(prompt.identifier):true);
-  const hasLivePrompt=preset.raw.prompts.some(prompt=>prompt.identifier===LIVE_PROMPT_ID);
-  const enabledCount=rows.filter(({item})=>item.enabled!==false).length;
-  const row=({item,prompt},index)=>{
-   const isConflict=Boolean(item&&conflictIds.has(prompt.identifier));
-   const isSlot=Boolean(prompt.marker);
-   const isLive=prompt.identifier===LIVE_PROMPT_ID;
-   return `<article class="library-prompt app-panel glass ${isSlot?'is-slot':''} ${isLive?'is-live-rule':''} ${isConflict?'is-conflict':''}" data-prompt-id="${escape(prompt.identifier)}"><button data-tool-action="edit-prompt" data-item="${escape(prompt.identifier)}"><span class="library-prompt-index">${String(index+1).padStart(2,'0')}</span><span class="library-prompt-text"><strong>${escape(prompt.name||CORE_PROMPTS[prompt.identifier]||'未命名提示词')}</strong><small>${escape(promptSubtitle(prompt,item))}</small></span></button>${item?librarySwitch('toggle-prompt',item.enabled!==false,'启用 '+(prompt.name||prompt.identifier),prompt.identifier):toolButton('edit-prompt','加入','plus',`class="library-icon" data-item="${escape(prompt.identifier)}"`)}</article>`;
-  };
-  const maxTokens=Number(preset.raw.openai_max_tokens);
-  const hasAdvanced=['frequency_penalty','presence_penalty','openai_max_context'].some(k=>preset.raw[k]!==undefined&&preset.raw[k]!==null&&preset.raw[k]!=='');
-  return `${libraryHeader('预设',true)}${libraryHero('A way to talk.',escape(preset.name),'给每次回应，留一点你喜欢的节奏。',enabledCount,'条开启中')}<div class="library-preset-use app-panel glass"><span>${state.activePromptPreset===preset.id?'已设为默认预设':'可设为默认，或在聊天右上角 ✦ 里单选'}</span>${toolButton('select-preset',state.activePromptPreset===preset.id?'默认预设':'设为默认',state.activePromptPreset===preset.id?'check':'plus',`aria-pressed="${state.activePromptPreset===preset.id}"`)}</div><div class="library-tabs" role="group" aria-label="预设内容">${[['prompts','提示词编排'],['parameters','生成参数']].map(([value,label])=>toolButton('tab',label,'',`data-tab="${value}" aria-pressed="${tab===value}" class="${tab===value?'active':''}"`)).join('')}</div>${tab==='parameters'?`<section class="library-parameters app-panel glass"><div><h3>生成参数</h3><p>留空的参数会跟随模型默认；实际生效范围取决于所连模型。</p></div><dl><div><dt>温度 <small>Temperature</small></dt><dd>${escape(preset.raw.temperature??'跟随默认')}</dd></div><div><dt>采样范围 <small>Top P</small></dt><dd>${escape(preset.raw.top_p??'跟随默认')}</dd></div><div><dt>回复长度上限 <small>Max Tokens</small></dt><dd>${Number.isFinite(maxTokens)&&maxTokens>0?escape(`${Math.min(8192,Math.floor(maxTokens))} tokens`):'默认 (4096)'}</dd></div></dl><details class="library-advanced library-inline-advanced" ${hasAdvanced?'open':''}><summary>进阶参数 ${icon('chevron')}</summary><dl><div><dt>频率惩罚 <small>Frequency Penalty</small></dt><dd>${escape(preset.raw.frequency_penalty??'跟随默认')}</dd></div><div><dt>存在惩罚 <small>Presence Penalty</small></dt><dd>${escape(preset.raw.presence_penalty??'跟随默认')}</dd></div><div><dt>上下文容量 <small>Context Tokens</small></dt><dd>${escape(preset.raw.openai_max_context??'跟随默认')}</dd></div></dl></details>${toolButton('parameters','调整参数','edit','class="library-secondary"')}</section>`:`${!hasLivePrompt?`<div class="library-notice-bar app-panel glass"><span>这份旧预设里还没有气泡格式条</span>${toolButton('restore-live-prompt','补上气泡规则','plus','class="library-inline-btn"')}</div>`:''}${conflicts.length?`<div class="library-notice-bar is-conflict app-panel glass"><span>有 ${conflicts.length} 条开启的规则可能和气泡显示冲突</span>${toolButton('filter-prompts',filter==='conflict'?'显示全部':'只看冲突','',`data-filter="${filter==='conflict'?'all':'conflict'}" class="library-inline-btn"`)}</div>`:''}<div class="library-caption"><div class="library-filter-group" role="group" aria-label="筛选规则">${[['all',`全部 ${rows.length}`],['enabled',`仅开启 ${enabledCount}`]].map(([val,label])=>toolButton('filter-prompts',label,'',`data-filter="${val}" aria-pressed="${filter===val}" class="library-filter-btn ${filter===val?'active':''}"`)).join('')}</div>${toolButton('new-prompt','添加提示词','plus','class="library-text-action"')}</div><div class="library-list">${visibleRows.map((entry)=>row(entry,rows.indexOf(entry))).join('')||`<p class="library-form-note">当前筛选下没有条目。</p>`}${filter==='all'&&unused.length?`<div class="library-caption"><span>尚未加入编排</span><span>${unused.length} 条</span></div>${unused.map((prompt,index)=>row({prompt},index)).join('')}`:''}</div><p class="library-form-note">右边开关可直接停用某条规则。不想用聊天气泡时，关掉「尘 · 线上气泡格式」即可。</p>`}${libraryHint()}`;
- }
- const filtered=items.filter(item=>!query||item.name.toLocaleLowerCase().includes(query));
- return `${libraryHeader('预设')}${libraryHero('Words, your way.','让回应更合心意','导入酒馆预设，或调好喜欢的说话节奏。',items.length,'份预设')}${libraryToolbar('搜索预设',ui.search,toolButton('import','导入','download','class="library-add"'))}<div class="library-caption"><span>我的预设</span><span>CHAT COMPLETION</span></div><div class="library-list">${filtered.map(item=>{const enabled=promptOrder(item).filter(r=>r.enabled!==false).length;return `<button class="library-book app-panel glass" data-tool-action="open" data-item="${escape(item.id)}"><span class="library-book-emblem preset-emblem">${libraryIcon('sliders')}</span><span class="library-book-text"><strong>${escape(item.name)}</strong><small>${enabled} 条开启 · 共 ${item.raw.prompts.length} 条${state.activePromptPreset===item.id?' · 默认预设':''}</small></span>${icon('chevron')}</button>`;}).join('')||libraryEmpty('sliders',query?'没有找到这份预设':'从喜欢的回应开始',query?'换个名字再找找。':'新建一份预设，或直接导入酒馆的聊天补全 JSON。','import','导入酒馆预设')}</div><div class="library-footnote">${libraryIcon('sliders')}<p>聊天时点右上角 ✦ 也能随时切换预设。</p></div>${libraryHint()}`;
+ const preset=visiblePreset(state,ui);
+ const header=presetHeader(preset);
+ if(!preset)return `${header}<section class="preset-empty glass"><h2>还没有预设</h2><div>${toolButton('import','导入酒馆预设','download','class="library-primary"')}${toolButton('new','新建预设','plus','class="library-secondary-btn"')}</div></section>`;
+ const byId=new Map(preset.raw.prompts.map(prompt=>[prompt.identifier,prompt]));
+ const order=promptOrder(preset),ordered=new Set(order.map(item=>item.identifier));
+ const rows=order.filter(item=>byId.has(item.identifier)).map(item=>promptRow(byId.get(item.identifier),item)).join('');
+ const unused=preset.raw.prompts.filter(prompt=>!ordered.has(prompt.identifier));
+ const parameters=PRESET_PARAMETERS.slice(0,-1).map(option=>parameterSlider(preset.raw,option)).join('');
+ const context=parameterSlider(preset.raw,PRESET_PARAMETERS.at(-1));
+ return `${header}
+ <details class="preset-parameters" data-preset-section="parameters" ${ui.parametersOpen?'open':''}>
+  <summary class="glass"><span>${libraryIcon('sliders')}<span>生成参数 <small>（空 = 跟随全局）</small></span></span>${icon('chevron')}</summary>
+  <div class="preset-parameters-body glass" data-parameter-preset="${escape(preset.id)}">${parameters}<details class="preset-secondary-details" data-preset-section="advanced" ${ui.advancedOpen?'open':''}><summary>进阶参数 ${icon('chevron')}</summary>${context}</details></div>
+ </details>
+ <section class="preset-prompts">
+  <div class="preset-prompt-header"><h2>提示词</h2>${toolButton('new-prompt','添加提示词','plus','class="library-icon"')}</div>
+  ${!byId.has(LIVE_PROMPT_ID)?`<div class="library-notice-bar glass"><span>这份预设尚未添加气泡格式</span>${toolButton('restore-live-prompt','补上气泡规则','plus','class="library-inline-btn"')}</div>`:''}
+  <div class="preset-prompt-panel glass" data-preset-order="${escape(preset.id)}">${rows||'<p class="preset-list-empty">还没有已编排的提示词</p>'}</div>
+  ${unused.length?`<details class="preset-unused glass" data-preset-section="unused" ${ui.unusedOpen?'open':''}><summary>尚未加入编排 ${icon('chevron')}</summary><div>${unused.map(prompt=>promptRow(prompt)).join('')}</div></details>`:''}
+ </section>`;
 }
 
 export function promptEditor(preset,prompt) {
  const order=promptOrder(preset),position=order.findIndex(item=>item.identifier===prompt?.identifier);
+ const placement=selectField('编排位置','position',position<0?order.length+1:position+1,Array.from({length:order.length+(position<0?1:0)},(_,index)=>[index+1,`第 ${index+1} 个位置`]));
  if(prompt?.marker){
-  return `<div class="library-marker-info">${icon('file')}<h3>${escape(prompt.name||CORE_PROMPTS[prompt.identifier])}</h3><p>${escape(markerSubtitle(prompt.identifier))}。你可以调整它在列表中的开关状态，无需手动填写正文。</p></div>`;
+  return `<div class="preset-editor-card"><p class="preset-marker-note">${escape(markerSubtitle(prompt.identifier))}</p>${placement}${checkedField('启用这条配置','enabled',position<0||order[position].enabled!==false)}</div>`;
  }
  const isLive=prompt?.identifier===LIVE_PROMPT_ID;
- return `${field('提示词名称','name',prompt?.name||'','例如：回复风格')}${selectField('消息身份','role',prompt?.role||'system',[['system','系统 System'],['user','用户 User'],['assistant','助手 Assistant']])}${contentField('提示词正文','content',prompt?.content,'写下希望模型遵循的规则。支持 {{user}}、{{char}}。')}${isLive?`<div class="library-live-restore"><span>如果不小心改乱了气泡规则，可以一键还原。</span>${toolButton('reset-live-prompt','恢复默认写法','','class="library-inline-btn"')}</div>`:''}${selectField('编排位置','position',position<0?order.length+1:position+1,Array.from({length:order.length+(position<0?1:0)},(_,index)=>[index+1,`第 ${index+1} 个位置`]))}<details class="library-advanced" ${Number(prompt?.injection_position)===1?'open':''}><summary>插入聊天记录与深度 ${icon('chevron')}</summary>${selectField('放置方式','injection_position',prompt?.injection_position??0,[[0,'按列表顺序'],[1,'插入聊天记录']])}<div class="library-field-grid">${numericField('聊天深度','depth',prompt?.injection_depth??4,0,100)}${numericField('同深度顺序','order',prompt?.injection_order??100,0,9999)}</div><p class="library-form-note">深度 0 表示放在最新消息之后，数字越大越靠前。</p></details>${checkedField('启用这条配置','enabled',position<0||order[position].enabled!==false)}`;
-}
-
-export function parameterEditor(preset) {
- const hasAdvanced=['frequency_penalty','presence_penalty','openai_max_context'].some(k=>preset.raw[k]!==undefined&&preset.raw[k]!==null&&preset.raw[k]!=='');
- return `${optionalNumericField('温度 · Temperature (0–2)','temperature',preset.raw.temperature,0,2,'any','留空跟随默认')}${optionalNumericField('采样范围 · Top P (0–1)','top_p',preset.raw.top_p,0,1,'any','留空跟随默认')}${optionalNumericField('回复长度上限 · Tokens','openai_max_tokens',preset.raw.openai_max_tokens,1,200000,1,'留空默认 4096（最高 8192）')}<details class="library-advanced" ${hasAdvanced?'open':''}><summary>进阶参数 ${icon('chevron')}</summary><div class="library-field-grid">${optionalNumericField('频率惩罚 (-2–2)','frequency_penalty',preset.raw.frequency_penalty,-2,2,'any','留空默认')}${optionalNumericField('存在惩罚 (-2–2)','presence_penalty',preset.raw.presence_penalty,-2,2,'any','留空默认')}</div>${optionalNumericField('上下文容量 · Tokens','openai_max_context',preset.raw.openai_max_context,1,2000000,1,'留空默认')}</details><p class="library-form-note">不填的参数会跟随模型默认；实际生效项取决于所连模型服务。</p>`;
+ const conflict=detectPromptConflict(prompt);
+ return `<div class="preset-editor-card">${field('提示词名称','name',prompt?.name||'','例如：回复风格')}${contentField('提示词正文','content',prompt?.content,'支持 {{user}}、{{char}}')}${isLive?toolButton('reset-live-prompt','恢复默认写法','','class="library-inline-btn"'):''}${conflict?`<p class="preset-marker-note">${escape(conflict)}。</p>`:''}${checkedField('启用这条配置','enabled',position<0||order[position].enabled!==false)}</div>
+ <details class="preset-editor-card preset-editor-details" ${Number(prompt?.injection_position)===1?'open':''}><summary>放置与注入 ${icon('chevron')}</summary>
+  <div class="library-field-grid">${selectField('消息身份','role',prompt?.role||'system',[['system','系统 System'],['user','用户 User'],['assistant','助手 Assistant']])}${placement}</div>
+  ${selectField('放置方式','injection_position',prompt?.injection_position??0,[[0,'按列表顺序'],[1,'插入聊天记录']])}
+  <div class="library-field-grid" data-preset-injection ${Number(prompt?.injection_position)===1?'':'hidden'}>${numericField('聊天深度','depth',prompt?.injection_depth??4,0,100)}${numericField('同深度顺序','order',prompt?.injection_order??100,0,9999)}<p class="preset-marker-note">深度 0 表示放在最新消息之后，数字越大越靠前。</p></div>
+ </details>`;
 }
 
 export function importPreviewEditor(summary){

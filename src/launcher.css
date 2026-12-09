@@ -3,12 +3,11 @@
  --nc-gradient-1-color-1:#666666;--nc-gradient-1-color-2:#1c1c1c;
  --nc-gradient-2-color-1:#c8c8c8;--nc-gradient-2-color-2:#939393;--nc-light:#ffffff;
  --launcher-solid:#eeeeee;
- --launcher-shadow:inset 0 1px 1px rgb(255 255 255 / .9),inset 0 -1px 2px rgb(128 128 128 / .14),0 5px 14px rgb(28 28 28 / .08);
  display:grid;place-items:center;flex-shrink:0;width:var(--launcher-size,clamp(44px,17cqw,64px));aspect-ratio:1;border-radius:28%;
  border:1px solid rgb(255 255 255 / .75);
  background:linear-gradient(145deg,rgb(255 255 255 / .8),rgb(246 246 246 / .62) 55%,rgb(255 255 255 / .74));background-color:var(--launcher-solid);
- box-shadow:var(--launcher-shadow);backdrop-filter:blur(14px) saturate(120%);-webkit-backdrop-filter:blur(14px) saturate(120%);
- transition:box-shadow 160ms ease,border-color 160ms ease,filter 160ms ease
+ backdrop-filter:blur(14px) saturate(120%);-webkit-backdrop-filter:blur(14px) saturate(120%);
+ transition:border-color 160ms ease,filter 160ms ease
 }
 .launcher-tile>.launcher-glyph{width:72%;height:72%;overflow:visible;pointer-events:none}
 

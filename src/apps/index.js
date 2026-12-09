@@ -8,6 +8,7 @@ import { gallery } from './gallery/view.js';
 import { presets } from './presets/view.js';
 import { worldbook } from './worldbook/view.js';
 import { archives } from './archives/view.js';
+import { mePage } from './me/view.js';
 import { appearance } from './appearance/view.js';
 import { ledgerBody } from './ledger/view.js';
 import { memory } from '../views.js';
@@ -21,6 +22,7 @@ export function appView(id,state,ui) {
  if(app.icon==='takeaway')return '<section class="desktop-app takeaway-app" data-app-page="app-takeaway"></section>';
  if(app.icon==='forum')return '<section class="desktop-app forum-app" data-app-page="app-forum"></section>';
  if(app.icon==='memory')return memory(state);
+ if(app.icon==='me')return `<section class="desktop-app me-app" data-app-page="${app.id}">${mePage(state,ui)}</section>`;
  if(app.icon==='diary')return `<section class="desktop-app diary-app" data-app-page="${app.id}" data-diary-owner="${diaryOwner(ui?.owner)}" data-diary-screen="${['cover','entries','detail','compose'].includes(ui?.screen)?ui.screen:'entries'}">${diaryHeader(state,ui)}<div class="desktop-app-body">${diary(state,ui)}</div></section>`;
  if(['music','worldbook','presets','gallery','archives'].includes(app.icon))return `<section class="desktop-app ${app.icon}-app" data-app-page="${app.id}">${views[app.icon](state,ui)}</section>`;
  if(app.icon==='ledger')return `<section class="desktop-app ledger-app" data-app-page="${app.id}">${appPageHeader(app.name)}<div class="desktop-app-body">${views.ledger()}</div></section>`;

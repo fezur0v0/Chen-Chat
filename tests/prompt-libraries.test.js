@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createState,normalizeState,exportData } from '../src/store.js';
 import { importWorldbook,saveWorldEntry,newWorldbook,worldPayload } from '../src/apps/worldbook/model.js';
-import { importPreset,inspectPresetImport,resetLivePrompt,LIVE_PROMPT_ID,LIVE_OUTPUT_FORMAT,promptOrder,savePrompt,saveParameters,newPreset } from '../src/apps/presets/model.js';
+import { importPreset,inspectPresetImport,resetLivePrompt,LIVE_PROMPT_ID,LIVE_OUTPUT_FORMAT,promptOrder,movePrompt,savePrompt,saveParameters,newPreset } from '../src/apps/presets/model.js';
 import { parseLibraryFile } from '../src/apps/prompt-library/model.js';
 import { worldbook } from '../src/apps/worldbook/view.js';
-import { presets } from '../src/apps/presets/view.js';
+import { presets,promptEditor } from '../src/apps/presets/view.js';
+import { buildChatContext } from '../src/chat-api/context.js';
 const lore={entries:{'0':{uid:0,key:['小屋','/海边,小屋/i'],keysecondary:['雨天'],comment:'海边的小屋',content:'窗边种着薄荷。',constant:false,disable:false,position:4,order:100,depth:3,selectiveLogic:3,sticky:2,extensions:{custom:'保留'}}},extensions:{version:'test'}};
 const imported={prompts:[{identifier:'main',name:'主提示词',content:'用 {{char}} 的口吻回应 {{user}}。',role:'system',system_prompt:true},{identifier:'chatHistory',name:'聊天记录',marker:true},{identifier:'custom',name:'未编排',content:'原有正文',role:'user',extensions:{custom:42}}],prompt_order:[{character_id:100000,order:[{identifier:'custom',enabled:true}]},{character_id:100001,order:[{identifier:'main',enabled:true},{identifier:'chatHistory',enabled:false}]}],temperature:.8,top_p:.95,openai_max_tokens:2048,openai_max_context:16384,wi_format:'{0}',proxy_password:'do-not-import',custom_include_headers:'do-not-import',reverse_proxy:'https://private.invalid'};
 test('legacy backups get empty libraries; local configurations and unrelated data survive backup',()=>{
@@ -38,7 +39,42 @@ test('invalid library files fail without changing state or accepting text-comple
  const safe=parseLibraryFile('{"__proto__":{"polluted":true},"entries":{}}');assert.equal(Object.hasOwn(safe,'__proto__'),false);assert.equal({}.polluted,undefined);
 });
 test('library views escape imported text, show honest empty states and retain correct prompt semantics',()=>{
- const state=createState();assert.match(worldbook(state),/世界从这里展开/);assert.match(presets(state),/从喜欢的回应开始/);assert.doesNotMatch(presets(state),/编辑当前角色设定/);
+ const state=createState();assert.match(worldbook(state),/世界从这里展开/);assert.match(presets(state),/导入酒馆预设/);assert.doesNotMatch(presets(state),/编辑当前角色设定/);
  const book=newWorldbook('<img src=x>');book.raw.entries['0']={key:['<script>'],comment:'<script>',content:'<img src=x>'};state.worldbooks=[book];assert.doesNotMatch(worldbook(state,{selected:book.id}),/<img src=x>|<script>/);assert.match(worldbook(state,{selected:book.id}),/&lt;script&gt;/);
- const preset=importPreset(imported,'<img src=x>.json');state.promptPresets=[preset];assert.doesNotMatch(presets(state,{selected:preset.id}),/<img src=x>/);assert.match(presets(state,{selected:preset.id}),/尚未加入编排/);assert.match(presets(state,{selected:preset.id}),/开启规则、回复上限与常用采样参数会随对话发送/);
+ const preset=importPreset(imported,'<img src=x>.json');state.promptPresets=[preset];
+ const view=presets(state);
+ assert.doesNotMatch(view,/<img src=x>|聊天深度/);
+ assert.match(view,/尚未加入编排/);
+ assert.match(view,/data-preset-grip/);
+ assert.match(view,/data-preset-section="parameters"\s*>/);
+ assert.match(promptEditor(preset,preset.raw.prompts[0]),/聊天深度/);
+});
+test('reordering an imported Chat Completion preset preserves disabled prompts, depth and other order groups through reload',()=>{
+ const withDepth=structuredClone(imported);
+ const group=withDepth.prompt_order[1];
+ group.order[1].enabled=true;
+ withDepth.prompts.push(
+  {identifier:'style',name:'文风',content:'STYLE-PROMPT',role:'system'},
+  {identifier:'depth',name:'深度提示词',content:'DEPTH-PROMPT',role:'assistant',injection_position:1,injection_depth:1,injection_order:20},
+  {identifier:'off',name:'关闭',content:'DISABLED-PROMPT',role:'system'},
+ );
+ group.order.push({identifier:'style',enabled:true},{identifier:'depth',enabled:true},{identifier:'off',enabled:false});
+ const preset=importPreset(withDepth,'陪伴.json');
+ assert.ok(movePrompt(preset,'style',-2));
+ assert.ok(movePrompt(preset,'off',-3));
+ assert.deepEqual(preset.raw.prompt_order[0],withDepth.prompt_order[0]);
+ assert.equal(preset.raw.prompts.find(row=>row.identifier==='depth').injection_depth,1);
+ assert.equal(promptOrder(preset).find(row=>row.identifier==='off').enabled,false);
+ const state=createState();
+ state.provider.model='test-model';
+ state.promptPresets=[preset];
+ state.activePromptPreset=preset.id;
+ state.sessions[0].messages=[{id:'u1',role:'user',text:'OLDER-HISTORY',time:1},{id:'u2',role:'user',text:'LATEST-HISTORY',time:2}];
+ const restored=normalizeState(JSON.parse(exportData(state)));
+ const context=buildChatContext(restored,restored.active);
+ const texts=context.messages.map(message=>message.content.map(part=>part.text).join(''));
+ assert.ok(texts.includes('STYLE-PROMPT'));
+ assert.ok(texts.indexOf('STYLE-PROMPT')<texts.findIndex(text=>text.startsWith('用 ')));
+ assert.deepEqual(texts.slice(texts.indexOf('OLDER-HISTORY'),texts.indexOf('LATEST-HISTORY')+1),['OLDER-HISTORY','DEPTH-PROMPT','LATEST-HISTORY']);
+ assert.ok(!texts.includes('DISABLED-PROMPT'));
 });

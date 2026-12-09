@@ -1,4 +1,5 @@
 import {selectedModels} from '../provider.js';
+import {currentUserPersona} from '../apps/me/model.js';
 import {promptOrder,LIVE_PROMPT_ID,LIVE_OUTPUT_FORMAT} from '../apps/presets/model.js';
 export {LIVE_OUTPUT_FORMAT};
 
@@ -42,7 +43,8 @@ export function buildChatContext(state,sessionId){
  const session=state.sessions.find(s=>s.id===sessionId);if(!session)throw new Error('这段会话已不存在。');
  const model=configuredModel(state.provider,session);if(!model)throw new Error('请先在 API 设置中选择默认模型并保存。');
  const preset=configuredPreset(state,session),raw=preset?.raw;
- const user=state.home?.userName||'用户',char=state.persona?.name||'角色';
+ const userPersona=currentUserPersona(state);
+ const user=userPersona.name,char=state.persona?.name||'角色';
  const expand=value=>String(value||'').replace(/\{\{\s*(char|user)\s*\}\}/gi,(_,key)=>key.toLowerCase()==='char'?char:user);
  const contextTokens=Number(raw?.openai_max_context);
  const historyBudget=Number.isFinite(contextTokens)&&contextTokens>0?Math.min(60000,Math.max(4000,Math.floor(contextTokens*3))):60000;
@@ -55,7 +57,8 @@ export function buildChatContext(state,sessionId){
   chars+=length;history.unshift({role:message.role==='assistant'?'assistant':'user',content});
  }
  if(!history.length||history.at(-1).role!=='user')throw new Error('请先发送一条用户消息，再生成回复。');
- const userLine=`角色称呼：${char}\n用户称呼：${user}`;
+ const about=userPersona.about.trim();
+ const userLine=`角色称呼：${char}\n用户称呼：${user}${about?`\n用户人设：\n${expand(about)}`:''}`;
  const profileBits=[
   state.persona?.gender?`性别：${state.persona.gender}`:'',
   state.persona?.nickname?`昵称：${state.persona.nickname}`:'',

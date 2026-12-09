@@ -6,6 +6,7 @@ export const APPS = [
  {id:'app-presets',name:'预设',icon:'presets',subtitle:'保存你喜欢的相处方式。'},
  {id:'app-worldbook',name:'世界书',icon:'worldbook',subtitle:'一起构建，属于你们的世界。'},
  {id:'app-archives',name:'档案',icon:'archives',subtitle:'关于你，也关于陪伴你的 TA。'},
+ {id:'app-me',name:'我',icon:'me'},
  {id:'app-ledger',name:'记账',icon:'ledger',subtitle:'把每一笔，轻轻记下。'},
  {id:'app-phone',name:'查手机',icon:'phone',subtitle:'角色的虚构手机桌面'},
  {id:'app-shopping',name:'购物',icon:'shopping',subtitle:'尘选'},

@@ -72,6 +72,8 @@ test('splash wallpaper migrates legacy images and stays independent through relo
 
 import { saveCharacterCard, selectCharacterCard, deleteCharacterCard, characterCards } from '../src/apps/archives/model.js';
 import { buildChatContext } from '../src/chat-api/context.js';
+import { HOME_PERSONA_ID, saveProfile, saveOutfit, saveUserPersona, selectUserPersona } from '../src/apps/me/model.js';
+import { newPreset } from '../src/apps/presets/model.js';
 test('archives character cards sync active avatar/persona, include profile fields in chat context and survive backup',()=>{
  const state=createState(),av1='data:image/png;base64,YXYx',av2='data:image/jpeg;base64,YXYy',pt1='data:image/webp;base64,cHQx';
  assert.equal(characterCards(state)[0].name,'尘');
@@ -86,4 +88,73 @@ test('archives character cards sync active avatar/persona, include profile field
  const restored=normalizeState(JSON.parse(JSON.stringify(state)));
  assert.equal(restored.characters.length,2);assert.equal(restored.activeCharacter,second.id);assert.equal(restored.characters.find(c=>c.id===first.id).portrait,pt1);
  deleteCharacterCard(restored,second.id);assert.equal(restored.persona.name,'傅衍');assert.equal(restored.appearance.aiAvatar,av1);
+});
+
+test('old profiles retain their nickname and avatar and gain the Me launcher', () => {
+ const legacy = createState(), avatar = 'data:image/png;base64,YXYx';
+ delete legacy.me;
+ legacy.home.userName = '旧昵称';
+ legacy.appearance.userAvatar = avatar;
+ legacy.home.pages = legacy.home.pages.map(page => page.filter(item => item !== 'app-me'));
+ const state = normalizeState(legacy);
+ assert.ok(state.home.pages.flat().includes('app-me'));
+ assert.equal(state.home.userName, '旧昵称');
+ assert.equal(state.appearance.userAvatar, avatar);
+ assert.deepEqual(state.me.outfits, []);
+});
+
+test('legacy default is user, and an explicitly saved nickname survives normalization', () => {
+ const state = createState();
+ assert.equal(state.home.userName, 'user');
+ delete state.me.personas;
+ state.home.userName = '我';
+ const migrated = normalizeState(state);
+ assert.equal(migrated.home.userName, 'user');
+ saveUserPersona(migrated, { id: HOME_PERSONA_ID, name: '我', about: '默认人设' });
+ assert.equal(normalizeState(migrated).home.userName, '我');
+});
+
+test('Me profile and selected outfit survive backup, but chat only receives the About me text', () => {
+ const state = createState(), image = 'data:image/png;base64,YXYx';
+ saveProfile(state, {
+  name: '小满', avatar: image, about: '喜欢雨天', likes: '巧克力', signature: '私用签名',
+  tags: ['安静，慢热', '喜欢画画'], photos: [image], cover: image,
+ });
+ state.me = saveOutfit(state.me, { name: '雾蓝衬衫', portrait: image, description: '衣服描述' });
+ state.me.worn = state.me.outfits[0].id;
+ state.provider.model = 'mock-model';
+ state.sessions[0].messages = [{ id: 'message', role: 'user', text: '你好' }];
+ const preset = newPreset('测试预设');
+ state.promptPresets = [preset];
+ const restored = normalizeState(JSON.parse(JSON.stringify(state)));
+ assert.deepEqual(restored.me, state.me);
+ assert.deepEqual(restored.me.tags, ['安静，慢热', '喜欢画画']);
+ assert.equal(restored.appearance.userAvatar, image);
+ for (const active of ['', preset.id]) {
+  restored.activePromptPreset = active;
+  const request = JSON.stringify(buildChatContext(restored, restored.active));
+  assert.match(request, /用户称呼：小满/);
+  assert.equal(request.match(/喜欢雨天/g)?.length, 1);
+  assert.doesNotMatch(request, /衣服描述|巧克力|私用签名|data:image/);
+ }
+});
+
+test('only the selected user persona enters model context, and editing it preserves its selection', () => {
+ const state = createState();
+ const homeAvatar = 'data:image/png;base64,YXYx', personaAvatar = 'data:image/png;base64,YXYy';
+ saveUserPersona(state, { id: HOME_PERSONA_ID, name: '小满', about: '日常身份', avatar: homeAvatar });
+ const id = saveUserPersona(state, { name: '旅人', about: '旅行身份', avatar: personaAvatar });
+ const text = data => JSON.stringify(buildChatContext(data, data.active));
+ state.provider.model = 'mock-model';
+ state.sessions[0].messages = [{ id: 'message', role: 'user', text: '你好' }];
+ assert.doesNotMatch(text(state), /旅行身份/);
+ selectUserPersona(state, id);
+ saveUserPersona(state, { id, name: '旅人', about: '独自旅行' });
+ const restored = normalizeState(JSON.parse(JSON.stringify(state)));
+ assert.equal(restored.home.userName, '小满');
+ assert.equal(restored.appearance.userAvatar, homeAvatar);
+ assert.equal(restored.me.personas[0].avatar, personaAvatar);
+ assert.match(text(restored), /用户称呼：旅人/);
+ assert.match(text(restored), /独自旅行/);
+ assert.doesNotMatch(text(restored), /日常身份|data:image/);
 });
