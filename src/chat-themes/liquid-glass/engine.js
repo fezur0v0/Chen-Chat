@@ -6,6 +6,40 @@
 // Decoupled from Appearance frosted opacity/blur; uses one shared WebGL2 context
 // and cached wallpaper texture so mobile scrolling stays fast and battery-friendly.
 
+// ============================================================================
+// 液态玻璃手动调参区（改完保存，浏览器刷新即生效；无需改其他任何文件）
+// ============================================================================
+const TUNING = {
+  light: {
+    baseGlow: 0.34,     // 平时常态整体提亮（越大越亮，建议 0.15 ~ 0.70）
+    veil: 0.09,         // 表面柔白底纱（越小越透，建议 0.03 ~ 0.16）
+    topRefl: 0.20,      // 上半部分立体压暗（越小越亮，越大越有 3D 穹顶感）
+    topBase: 0.014,     // 基础立体压暗
+    inner: 0.085,       // 内壁厚玻璃暗边（越小越清透，越大边越厚）
+    rim: 0.66,          // 环绕边缘高光强度
+    fresnel: 0.034,     // 边缘光泽过渡
+    caustic: 0.13,      // 下边缘暖亮焦散光带
+    bezelShine: 0.38,   // 左上 / 右下细亮边
+    shadow: 0.105,      // 底部悬浮阴影深浅
+  },
+  dark: {
+    baseGlow: 0.16,     // 夜间常态提亮（越大越亮，建议 0.05 ~ 0.40）
+    veil: 0.12,         // 夜间深底通透度（越小越透，越大字越稳）
+    topRefl: 0.18,      // 夜间立体压暗
+    topBase: 0.012,     // 夜间基础压暗
+    inner: 0.098,       // 夜间内壁厚边
+    rim: 0.52,          // 夜间边缘高光
+    fresnel: 0.046,     // 夜间边缘光泽
+    caustic: 0.09,      // 夜间下边缘聚光
+    bezelShine: 0.30,   // 夜间左上 / 右下细亮边
+    shadow: 0.17,       // 夜间悬浮阴影
+  },
+  press: {
+    glow: 0.48,         // 点击按住时额外的水光亮度（改 0 则点击不变亮）
+    gleam: 0.12,        // 点击按住时指尖白光（改 0 则无指尖白光）
+  },
+};
+
 const VERT = `#version 300 es
 in vec2 a;
 void main() { gl_Position = vec4(a, 0.0, 1.0); }
@@ -44,6 +78,7 @@ uniform float uTopBase;       // base dome shading
 uniform float uCaustic;       // warm bottom caustic pool
 uniform float uBezelShine;    // iOS crisp edge gleam on upper-left / lower-right
 uniform float uBaseGlow;      // baseline optical crystal brightness lift
+uniform float uVeil;          // surface veil mix (from TUNING)
 uniform vec2 uLightDir;       // cursor/scroll-aimed light direction
 uniform float uLightMix;      // how much rim light leans toward uLightDir
 uniform float uShadow;        // drop shadow strength
@@ -148,11 +183,11 @@ void main() {
   float luma = dot(glass, vec3(0.2126, 0.7152, 0.0722));
   glass = max(mix(vec3(luma), glass, 1.20), 0.0);
 
-  // Subtle clarity veil or semantic crystal tint (bright, airy, zero muddy grey).
+  // Pure neutral crystal veil (decoupled from accent color).
   if (uDark > 0.5) {
-    glass = mix(glass, vec3(0.06, 0.08, 0.12), 0.10);
+    glass = mix(glass, vec3(0.06, 0.08, 0.12), uVeil);
   } else {
-    glass = mix(glass, vec3(1.0), 0.14);
+    glass = mix(glass, vec3(1.0), uVeil);
   }
   if (uTintAmount > 0.001) {
     glass = mix(glass, uTint, uTintAmount * mix(0.65, 1.0, h));
@@ -365,7 +400,7 @@ class LiquidGlassEngine {
         'uCenter', 'uHalf', 'uCorners', 'uFieldCorners', 'uBevel', 'uBand',
         'uDark', 'uTint', 'uTintAmount',
         'uRefract', 'uMag', 'uDisp', 'uBlurCenter', 'uBlurEdge', 'uBlurShift',
-        'uRim', 'uFresnel', 'uInner', 'uTopRefl', 'uTopBase', 'uCaustic', 'uBezelShine', 'uBaseGlow',
+        'uRim', 'uFresnel', 'uInner', 'uTopRefl', 'uTopBase', 'uCaustic', 'uBezelShine', 'uBaseGlow', 'uVeil',
         'uLightDir', 'uLightMix',
         'uShadow', 'uShadowSoft', 'uShadowOffset',
         'uGlow', 'uPointerLight', 'uBack',
@@ -795,9 +830,9 @@ class LiquidGlassEngine {
       const ox = rect.left - this.shellRect.left - pad;
       const oy = rect.top - this.shellRect.top - pad;
 
-      const isUser = Boolean(el.closest('.message.user,.conversation-live-row.is-user'));
-      const tint = accent;
-      const tintAmount = isUser ? (dark ? 0.14 : 0.08) : 0.0;
+      // Pure colorless liquid glass for both sides (independent of app accent color).
+      const tint = [1, 1, 1];
+      const tintAmount = 0.0;
       const pc = Math.max(0, Math.min(1.2, entry.press.x));
 
       const sig = `${Math.round(ox * 2)},${Math.round(oy * 2)},${cw}x${ch},${dark},${tintAmount.toFixed(2)},${pc.toFixed(3)},${this.lightMix.toFixed(2)},${this.pointerX.toFixed(2)},${this.pointerY.toFixed(2)},${entry.glow.toFixed(2)},${Math.round(entry.glowX)},${Math.round(entry.glowY)}`;
@@ -862,23 +897,25 @@ class LiquidGlassEngine {
       gl.uniform1f(u.uBlurEdge, 2.05);
       gl.uniform1f(u.uBlurShift, blurShift);
 
-      // Luminous resting crystal glass (keeps 3D dome & bevel thickness, bright & sparkling by default).
-      gl.uniform1f(u.uRim, dark ? 0.56 : 0.72);
-      gl.uniform1f(u.uFresnel, dark ? 0.05 : 0.038);
-      gl.uniform1f(u.uInner, dark ? 0.085 : 0.072);
-      gl.uniform1f(u.uTopRefl, dark ? 0.15 : 0.16);
-      gl.uniform1f(u.uTopBase, dark ? 0.01 : 0.012);
-      gl.uniform1f(u.uCaustic, dark ? 0.10 : 0.15);
-      gl.uniform1f(u.uBezelShine, dark ? 0.34 : 0.44);
-      gl.uniform1f(u.uBaseGlow, dark ? 0.30 : 0.65);
+      // Read balanced optical lighting from top-level TUNING config.
+      const cfg = dark ? TUNING.dark : TUNING.light;
+      gl.uniform1f(u.uRim, cfg.rim);
+      gl.uniform1f(u.uFresnel, cfg.fresnel);
+      gl.uniform1f(u.uInner, cfg.inner);
+      gl.uniform1f(u.uTopRefl, cfg.topRefl);
+      gl.uniform1f(u.uTopBase, cfg.topBase);
+      gl.uniform1f(u.uCaustic, cfg.caustic);
+      gl.uniform1f(u.uBezelShine, cfg.bezelShine);
+      gl.uniform1f(u.uBaseGlow, cfg.baseGlow);
+      gl.uniform1f(u.uVeil, cfg.veil);
 
       // Soft elevated 2-layer drop shadow (disabled inside clipped cards which use CSS shadow).
-      gl.uniform1f(u.uShadow, entry.clipped ? 0 : (dark ? 0.16 : 0.10) * (0.72 + pc * 0.28));
+      gl.uniform1f(u.uShadow, entry.clipped ? 0 : cfg.shadow * (0.72 + pc * 0.28));
       gl.uniform1f(u.uShadowSoft, 28 * (0.78 + pc * 0.22));
       gl.uniform1f(u.uShadowOffset, 14 * (0.72 + pc * 0.28));
 
-      gl.uniform4f(u.uGlow, entry.glowX / unit, entry.glowY / unit, glowRadius, entry.glow * 0.58);
-      gl.uniform4f(u.uPointerLight, entry.glowX / unit, entry.glowY / unit, glowRadius * 0.85, entry.glow * 0.14);
+      gl.uniform4f(u.uGlow, entry.glowX / unit, entry.glowY / unit, glowRadius, entry.glow * TUNING.press.glow);
+      gl.uniform4f(u.uPointerLight, entry.glowX / unit, entry.glowY / unit, glowRadius * 0.85, entry.glow * TUNING.press.gleam);
 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
