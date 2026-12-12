@@ -1,4 +1,5 @@
 import {normalizeEndpoint,PROVIDER_PROTOCOLS} from '../provider.js';
+import {collectChatStream} from './stream.js';
 
 export class ChatAPIError extends Error{}
 const textParts=parts=>parts.filter(p=>p.type==='text').map(p=>p.text).join('\n\n');
@@ -11,7 +12,7 @@ function mergeTurns(messages,convert){
  }
  return turns;
 }
-export function chatRequest(provider,{model,messages,maxTokens=4096,temperature,topP,frequencyPenalty,presencePenalty},key){
+export function chatRequest(provider,{model,messages,maxTokens=4096,temperature,topP,frequencyPenalty,presencePenalty},key,{stream=false}={}){
  if(!PROVIDER_PROTOCOLS.includes(provider.protocol))throw new ChatAPIError('不支持这个接口类型。');
  if(!key?.trim())throw new ChatAPIError('请先在 API 设置中填写对应的密钥。');
  const base=normalizeEndpoint(provider.baseUrl,provider.protocol),system=messages.filter(m=>m.role==='system').map(m=>textParts(m.content)).join('\n\n');
@@ -23,7 +24,7 @@ export function chatRequest(provider,{model,messages,maxTokens=4096,temperature,
   else if(topP!==undefined)body.top_p=topP;
  }else if(provider.protocol==='gemini'){
   const modelId=model.replace(/^models\//,'');
-  url=base+'/models/'+encodeURIComponent(modelId)+':generateContent';headers['x-goog-api-key']=key.trim();
+  url=base+'/models/'+encodeURIComponent(modelId)+(stream?':streamGenerateContent?alt=sse':':generateContent');headers['x-goog-api-key']=key.trim();
   const generationConfig={maxOutputTokens:maxTokens};
   if(temperature!==undefined)generationConfig.temperature=temperature;
   if(topP!==undefined)generationConfig.topP=topP;
@@ -40,6 +41,7 @@ export function chatRequest(provider,{model,messages,maxTokens=4096,temperature,
   if(frequencyPenalty!==undefined)body.frequency_penalty=frequencyPenalty;
   if(presencePenalty!==undefined)body.presence_penalty=presencePenalty;
  }
+ if(provider.protocol!=='gemini')body.stream=stream;
  return {url,headers,body};
 }
 export function chatResponse(protocol,body){
@@ -62,17 +64,53 @@ export function chatResponse(protocol,body){
   text=typeof content==='string'?content:Array.isArray(content)?content.filter(p=>p.type==='text').map(p=>p.text||'').join(''):choice?.message?.refusal||'';reason=choice?.finish_reason;
   reasoningText=displayReasoning(choice?.message?.reasoning_content)||displayReasoning(choice?.message?.reasoning);
  }
+ return finishReply({text,model,reason,reasoningSummary,reasoningText});
+}
+function finishReply({text,model,reason,reasoningSummary,reasoningText}){
  if(typeof text!=='string'||!text.trim())throw new ChatAPIError(['length','max_tokens','MAX_TOKENS'].includes(reason)?'回复达到了长度限制但没有正文，请提高预设的回复上限或换一个模型。':'模型没有返回可显示的文字，请检查模型能力或稍后重试。');
  const wrapped=/^```(?:text|xml|html)?\s*\n(<live>[\s\S]*<\/live>)\s*```$/i.exec(text.trim());text=(wrapped?.[1]||text).trim();
  if(text.length>60000)throw new ChatAPIError('回复超过单条消息容量，请降低回复上限后重试。');
- return {text,model,reasoningSummary:displayReasoning(reasoningSummary),reasoningText:displayReasoning(reasoningText),limited:['length','max_tokens','MAX_TOKENS'].includes(reason)};
+ return {text,model:typeof model==='string'?model.slice(0,200):'',reasoningSummary:displayReasoning(reasoningSummary),reasoningText:displayReasoning(reasoningText),limited:['length','max_tokens','MAX_TOKENS'].includes(reason)};
 }
-export async function generateChat(provider,context,key,{signal,fetcher=globalThis.fetch}={}){
- const request=chatRequest(provider,context,key);
+function canStreamReply(){
+ return typeof ReadableStream==='function'&&typeof TextDecoder==='function'&&typeof Response==='function'&&'body' in Response.prototype;
+}
+async function unsupportedStream(response){
+ if([405,501].includes(response.status))return true;
+ if(![400,404,422].includes(response.status))return false;
+ let info;
+ try{info=await response.json();}catch{return false;}
+ const error=info?.error||info;
+ return error?.param==='stream'||/\bstream(?:ing|generatecontent)?\b.{0,100}\b(?:unsupported|not supported|unavailable|unknown|not implemented)\b|\b(?:unsupported|not supported|unknown|unrecognized)\b.{0,100}\bstream(?:ing|generatecontent)?\b/i.test(String(error?.message||''));
+}
+export async function generateChat(provider,context,key,{signal,fetcher,streamMode='off',onText}={}){
  try{
   if(signal?.aborted)throw new ChatAPIError('请求已停止。');
-  const response=await fetcher(request.url,{method:'POST',headers:request.headers,body:JSON.stringify(request.body),signal,credentials:'omit',redirect:'error',cache:'no-store'});
+  const supported=canStreamReply();
+  if(streamMode==='stream'&&!supported)throw new ChatAPIError('当前环境不支持流式回复，请在设置中选择自动或关闭。');
+  const stream=streamMode!=='off'&&supported;
+  function send(stream){
+   const request=chatRequest(provider,context,key,{stream});
+   // Use the original WebView fetch when Capacitor has patched fetch to buffer responses.
+   const fetchRequest=fetcher||(stream&&globalThis.CapacitorWebFetch)||globalThis.fetch;
+   return fetchRequest(request.url,{method:'POST',headers:request.headers,body:JSON.stringify(request.body),signal,credentials:'omit',redirect:'error',cache:'no-store'});
+  }
+  let response=await send(stream);
+  if(stream&&streamMode==='auto'&&!response.ok&&await unsupportedStream(response)){
+   if(signal?.aborted)throw new ChatAPIError('请求已停止。');
+   response=await send(false);
+  }
   if(!response.ok)throw new ChatAPIError(({400:'请求参数或模型能力不匹配，请检查模型 ID、图片支持和回复上限。',401:'密钥无效或已过期，请重新填写。',403:'服务方拒绝访问，请检查密钥权限和地区限制。',404:'找不到对话接口或模型，请检查基础地址和模型 ID。',413:'这次消息或图片过大，请减少附件后重试。',429:'请求过于频繁或额度受限，请稍后手动重试。'})[response.status]||`服务暂时不可用（HTTP ${response.status}），请稍后手动重试。`);
+  if(/^text\/event-stream\b/i.test(response.headers?.get('content-type')||'')){
+   if(!response.body?.getReader)throw new ChatAPIError('当前环境无法读取流式回复，请关闭流式模式后重试。');
+   try{return finishReply(await collectChatStream(response.body,provider.protocol,{signal,onText}));}
+   catch(error){
+    if(error instanceof ChatAPIError)throw error;
+    if(error.message==='stream-blocked')throw new ChatAPIError('服务方未返回回复，请调整消息内容后重试。');
+    if(error.message==='stream-limit')throw new ChatAPIError('回复超过单条消息容量，请降低回复上限后重试。');
+    throw new ChatAPIError('流式回复中断，请手动重试。');
+   }
+  }
   const body=await response.json();if(signal?.aborted)throw new ChatAPIError('请求已停止。');
   return chatResponse(provider.protocol,body);
  }catch(error){

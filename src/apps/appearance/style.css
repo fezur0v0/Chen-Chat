@@ -1,1 +1,6 @@
 .appearance-panel{padding:22px}.appearance-panel>.setting-row{padding-top:0;margin-bottom:20px}.appearance-panel .color-picker-row{margin-bottom:14px}.appearance-panel .color-presets{margin-bottom:28px}.appearance-panel .image-options{margin-top:28px;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:24px}.appearance-panel>.hint{margin-bottom:0;line-height:1.8}.appearance-panel .field{margin-top:20px}
+.bubble-theme-setting{margin-block:22px 0}
+.bubble-theme-setting h2{margin:0 0 9px;font-size:14px;font-weight:550}
+.bubble-theme-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:4px;border:1px solid var(--hairline);border-radius:16px;background:rgb(var(--tint) / .08)}
+.bubble-theme-options button{min-height:44px;padding:6px 5px;border-radius:12px;font-size:13px;color:var(--muted);touch-action:manipulation}
+.bubble-theme-options button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 19%,var(--solid));color:var(--ink);font-weight:600}

@@ -5,6 +5,79 @@ import {newPreset,LIVE_PROMPT_ID} from '../src/apps/presets/model.js';
 import {buildChatContext,LIVE_OUTPUT_FORMAT,historyStamp,configuredModel,configuredPreset} from '../src/chat-api/context.js';
 import {chatRequest,chatResponse,generateChat} from '../src/chat-api/transport.js';
 import {createChatGeneration} from '../src/chat-api/controller.js';
+import {splitLiveReply} from '../src/chat-content/live.js';
+
+function sse(frames){
+ const body=frames.map(value=>'data: '+(typeof value==='string'?value:JSON.stringify(value))+'\r\n\r\n').join('');
+ const bytes=new TextEncoder().encode(': heartbeat\r\n\r\n'+body);
+ const stream=new ReadableStream({
+  start(controller){for(let i=0;i<bytes.length;i+=3)controller.enqueue(bytes.slice(i,i+3));controller.close();},
+ });
+ return new Response(stream,{headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
+}
+
+test('chat streaming joins split UTF-8 SSE frames and keeps provider thoughts apart from visible text',async()=>{
+ const openai=[
+  {choices:[{delta:{reasoning_content:'想法'}}]},
+  {choices:[{delta:{content:'你'}}]},
+  {choices:[{delta:{content:'好'},finish_reason:'stop'}]},'[DONE]',
+ ];
+ const fixtures=[
+  ['openai',openai,'reasoningText'],
+  ['deepseek',openai,'reasoningText'],
+  ['anthropic',[
+   {type:'message_start',message:{model:'test-model'}},
+   {type:'content_block_delta',delta:{type:'thinking_delta',thinking:'想法'}},
+   {type:'content_block_delta',delta:{type:'text_delta',text:'你'}},
+   {type:'content_block_delta',delta:{type:'text_delta',text:'好'}},
+   {type:'message_delta',delta:{stop_reason:'end_turn'}},{type:'message_stop'},
+  ],'reasoningText'],
+  ['gemini',[
+   {candidates:[{content:{parts:[{thought:true,text:'想法'},{text:'你'}]}}]},
+   {candidates:[{content:{parts:[{text:'好'}]},finishReason:'STOP'}]},
+  ],'reasoningSummary'],
+ ];
+ for(const [protocol,frames,reasoning] of fixtures){
+  const text=[];
+  const result=await generateChat({protocol,baseUrl:''},sample,'dummy-key',{
+   streamMode:'auto',onText:value=>text.push(value),fetcher:async(url,request)=>{
+    if(protocol==='gemini')assert.match(url,/:streamGenerateContent\?alt=sse$/);
+    else assert.equal(JSON.parse(request.body).stream,true);
+    return sse(frames);
+   },
+  });
+  assert.deepEqual(text,['你','你好']);
+  assert.equal(result.text,'你好');
+  assert.equal(result[reasoning],'想法');
+ }
+});
+
+test('automatic mode retries only an explicit stream rejection, never a partial stream',async()=>{
+ const provider={protocol:'openai',baseUrl:''},sent=[];
+ const result=await generateChat(provider,sample,'dummy-key',{
+  streamMode:'auto',fetcher:async(_url,request)=>{
+   const {stream}=JSON.parse(request.body);sent.push(stream);
+   return stream?Response.json({error:{param:'stream'}},{status:400}):Response.json({choices:[{message:{content:'完成'}}]});
+  },
+ });
+ assert.equal(result.text,'完成');
+ assert.deepEqual(sent,[true,false]);
+ let requests=0;
+ await assert.rejects(generateChat(provider,sample,'dummy-key',{
+  streamMode:'auto',fetcher:async()=>{requests++;return sse([{choices:[{delta:{content:'半句'}}]}]);},
+ }),/流式回复中断/);
+ assert.equal(requests,1);
+});
+
+test('in-progress formatted replies show text without partial tags, speaker labels or incomplete cards',()=>{
+ const parse=value=>splitLiveReply(value,{streaming:true});
+ assert.deepEqual(parse('<li'),[]);
+ assert.deepEqual(parse('<live>\ncha'),[]);
+ assert.deepEqual(parse('<live>\nchar: [图'),[]);
+ assert.deepEqual(parse('<live>\nchar: 第一条\nchar: [图片]说明').map(part=>part.text),['第一条']);
+ assert.deepEqual(parse('<live>\nchar: 第一条\nchar: 第二条</li').map(part=>part.text),['第一条','第二条']);
+ assert.deepEqual(parse('<live>\nchar: [图片]说明</live>').map(part=>part.kind),['image']);
+});
 
 const fixture=()=>{const state=createState();state.provider={protocol:'deepseek',baseUrl:'',model:'test-model',models:['test-model','second-model']};addDraftMessage(state,'你好');return state;};
 const textOf=messages=>messages.map(m=>m.content.filter(p=>p.type==='text').map(p=>p.text).join('\n')).join('\n');

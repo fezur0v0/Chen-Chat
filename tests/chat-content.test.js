@@ -56,12 +56,15 @@ test('thinking controls appear on assistant messages and handle missing records 
  assert.match(html,/<h2 lang="en"><svg[^>]+aria-hidden="true">.*<\/svg><span>thinking<\/span><\/h2>/);assert.doesNotMatch(html,/copy-reasoning|来自模型返回的内容|A LITTLE THOUGHT/);
  s.sessions[0].messages[0].reasoningSummary='';s.sessions[0].messages[0].reasoningStatus='thinking';assert(chat(s).includes('MISS YOU'));assert(!chat(s).includes('<time>'));
 });
-test('the pending reasoning indicator and stop action stay in the message list',()=>{
+test('pending reasoning stays in history and the icon-only stop action takes the composer slot',()=>{
  const s=createState(),html=chat(s,{generation:{busy:true}});
  const [messages,composer]=html.split('<footer class="composer-wrap">');
- assert.match(messages,/id="messages".*reasoning-pending.*class="reasoning-text"[^>]*>MISS YOU.*data-action="generation-stop"[^>]*>停止<\/button>/s);
+ assert.match(messages,/id="messages".*reasoning-pending.*class="reasoning-text"[^>]*>MISS YOU/s);
+ assert.doesNotMatch(messages,/generation-stop/);
  assert.doesNotMatch(messages.split('id="messages"')[0],/正在等待回复/);
- assert.doesNotMatch(composer,/chat-generation-note|reasoning-pending|generation-stop/);
+ assert.doesNotMatch(composer,/chat-generation-note|reasoning-pending|type="submit"|>停止<\/button>/);
+ assert.match(composer,/composer-actions.*data-action="generation-stop".*aria-label="停止生成".*generation-stop-ripple/s);
+ assert.match(chat(s,{voiceMode:true,generation:{busy:true}}),/voice-compose-row.*generation-stop-ripple/s);
  assert.doesNotMatch(chat(s),/reasoning-pending/);
 });
 test('voice waveforms derive from real channel samples, including silence and stereo peaks',()=>{

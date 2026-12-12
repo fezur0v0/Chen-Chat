@@ -1,0 +1,46 @@
+/* Default material. Media cards also use these values under either bubble theme. */
+:root{
+ --bubble-neutral:255 255 255;
+ --bubble-other-alpha:.18;
+ --bubble-user-ink:12%;
+ --bubble-user-alpha:var(--bubble-other-alpha);
+ --bubble-other-fill:color-mix(in srgb,rgb(var(--bubble-neutral) / calc(var(--bubble-other-alpha) * var(--glass-soften))),rgb(var(--bubble-neutral)) calc(var(--glass-solid) * 100%));
+ --bubble-user-tint:color-mix(in srgb,var(--accent) var(--bubble-user-ink),rgb(var(--bubble-neutral)));
+ --bubble-user-fill:color-mix(in srgb,color-mix(in srgb,var(--bubble-user-tint) calc(var(--bubble-user-alpha) * var(--glass-soften) * 100%),transparent),var(--bubble-user-tint) calc(var(--glass-solid) * 100%));
+ --bubble-other-rim:rgb(255 255 255 / .14);
+ --bubble-shadow:inset 0 1px 0 rgb(255 255 255 / .12),0 4px 18px rgb(35 40 48 / .025);
+ --bubble-user-rim:var(--bubble-other-rim);
+}
+:root[data-theme=dark]{
+ --bubble-neutral:42 44 50;
+ --bubble-other-alpha:.22;
+ --bubble-other-rim:rgb(255 255 255 / .07);
+ --bubble-shadow:inset 0 1px 0 rgb(255 255 255 / .045),0 4px 18px rgb(0 0 0 / .07);
+}
+.bubble{
+ background:var(--bubble-other-fill);
+ border:1px solid var(--bubble-other-rim);
+ box-shadow:var(--bubble-shadow);
+ backdrop-filter:blur(18px) saturate(110%);
+ -webkit-backdrop-filter:blur(18px) saturate(110%);
+}
+.user .bubble,.conversation-live-row.is-user .bubble{
+ background:var(--bubble-user-fill);
+ border-color:var(--bubble-user-rim);
+}
+.live-redpacket{
+ background:var(--bubble-other-fill);
+ border:1px solid var(--bubble-other-rim);
+ box-shadow:var(--bubble-shadow);
+ backdrop-filter:blur(18px) saturate(110%);
+ -webkit-backdrop-filter:blur(18px) saturate(110%);
+}
+.conversation-live-row.is-user .live-redpacket{
+ background:var(--bubble-user-fill);
+ border-color:var(--bubble-user-rim);
+}
+@supports not (backdrop-filter:blur(1px)){
+ .bubble{background:rgb(var(--bubble-neutral));box-shadow:none}
+ .user .bubble,.conversation-live-row.is-user .bubble{background:var(--bubble-user-fill)}
+ .live-redpacket{background:rgb(var(--bubble-neutral));box-shadow:none}
+}

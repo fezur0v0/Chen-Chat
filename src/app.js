@@ -4,6 +4,9 @@ import {createTakeawayApp} from './apps/takeaway/controller.js';
 import {bindAndroidBack} from './system-back.js';
 import {bindTopbarScroll} from './topbar-scroll.js';
 import {createChatGeneration} from './chat-api/controller.js';
+import {normalizeStreamMode} from './chat-api/stream.js';
+import {applyBubbleTheme,normalizeBubbleTheme,syncBubbleTheme} from './chat-themes/index.js';
+import {captureChatArrival,settleChatArrival} from './chat-content/arrival.js';
 import {bindSpeechSettings} from './speech/settings.js';
 import {bindPersonaVoice} from './speech/persona.js';
 import {createReader,spokenReply} from './speech/reader.js';
@@ -19,7 +22,7 @@ import {createMeApp} from './apps/me/controller.js';
 import {syncGlobalToActiveCharacter} from './apps/archives/model.js';
 import {createChatMedia} from './chat-content/controller.js';
 import {makeReply} from './chat-content/model.js';
-import {settleTransfer} from './chat-content/transfers.js';
+import {settleTransfer,openRedPacket} from './chat-content/transfers.js';
 import {expressionCategories,saveKaomoji} from './expressions/model.js';
 import {categoryField} from './expressions/view.js';
 import {createStickerLibrary} from './expressions/controller.js';
@@ -37,13 +40,13 @@ import { icon } from './icons.js';
 import { launcherIcon } from './launcher-icons.js';
 import { backButton } from './ui.js';
 import { localDate, loadState, saveState, newSession, addDraftMessage, saveMemory, changeMessage } from './store.js';
-import { home, chat, sessions, settings, memory, memoryEditor, sidebar, personaSettings, escape, button } from './views.js';
+import { home, chat, pendingChatReply, sessions, settings, memory, memoryEditor, sidebar, personaSettings, escape, button } from './views.js';
 let storage;try{storage=localStorage;}catch{storage={getItem:()=>null,setItem:()=>{throw new Error('本机存储不可用');}};}
 let state=loadState(storage), page='home', memoryFilter='all', memorySearch='', toastTimer, composeDraft='';
 const app=document.querySelector('#app'), nav=[['home','home','主页'],['chat','chat','对话'],['memory','memory','记忆'],['app-appearance','appearance','外观'],['settings','settings','设置']];
 const resetTopbarScroll=bindTopbarScroll(app);
 const opened=new Set();
-let sessionSearch='',oldestFirst=false,composerSession=state.active;
+let sessionSearch='',oldestFirst=false,composerSession=state.active,outgoingArrival='';
 let visibleTray='',closingTray=false;
 const sidebarDialog=document.createElement('dialog');sidebarDialog.id='sidebar-dialog';sidebarDialog.className='glass app-sidebar';sidebarDialog.setAttribute('aria-label','侧边栏');document.body.append(sidebarDialog);
 let chatUI={tray:'',tab:'stickers',attachments:[]},selection={start:0,end:0};
@@ -81,6 +84,7 @@ function saveChatMessage(value,attachments){
  if(!addDraftMessage(state,value,attachments,chatUI.replyTo))return false;
  if(!persist()){session.messages.pop();session.title=title;return false;}
  chatUI.replyTo=null;chatUI.tray='';
+ outgoingArrival=session.id;
  return true;
 }
 function sendVoice(attachment){
@@ -106,11 +110,29 @@ bindSpeechSettings(app,{
  },
 });
 function applyAppearance(){const root=document.documentElement,a=state.appearance;root.dataset.theme=state.theme;root.style.setProperty('--accent',a.accent);const rgb=a.accent.slice(1).match(/../g).map(c=>parseInt(c,16));root.style.setProperty('--tint',rgb.join(' '));const luminance=rgb.map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);root.style.setProperty('--accent-ink',luminance>.179?'#000000':'#ffffff');root.style.setProperty('--glass-alpha',a.opacity/100);root.style.setProperty('--glass-blur',`${a.blur}px`);root.style.setProperty('--wall-image',a.wallpaper?`url("${a.wallpaper}")`:'none');root.style.setProperty('--splash-image',a.splashWallpaper?`url("${a.splashWallpaper}")`:'none');root.dataset.wallpaper=String(Boolean(a.wallpaper));document.querySelector('meta[name=theme-color]').content=state.theme==='dark'?'#0c0d11':'#eceef3';}
-function renderGeneration(id){
+function renderGeneration(id,{streaming=false}={}){
  if(page!=='chat'||state.active!==id)return;
- const messages=app.querySelector('#messages'),top=messages?.scrollTop||0,nearBottom=!messages||messages.scrollHeight-messages.scrollTop-messages.clientHeight<80;
+ const messages=app.querySelector('#messages'),before=captureChatArrival(messages);
+ if(streaming&&messages?.querySelector('.reasoning-pending')){
+  chatUI.generation=generation.view(id);
+  const pending=messages.querySelector('.reasoning-pending');
+  const template=document.createElement('template');
+  template.innerHTML=pendingChatReply(state,chatUI.generation.draft);
+  const next=template.content.firstElementChild;
+  if(next.innerHTML===pending.innerHTML)return;
+  const label=pending.firstElementChild.firstElementChild,nextLabel=next.firstElementChild.firstElementChild;
+  if(!label.isEqualNode(nextLabel))label.replaceWith(nextLabel);
+  // Keep the composer and history nodes mounted during streaming.
+  const body=next.querySelector('.conversation-reply'),previous=pending.querySelector('.conversation-reply');
+  if(body){if(previous)previous.replaceWith(body);else pending.append(body);}
+  else previous?.remove();
+  settleChatArrival(messages,before);
+  syncBubbleTheme(app);
+  return;
+ }
  const focused=document.activeElement===app.querySelector('[name=message]');rememberSelection();render();
- if(!nearBottom&&app.querySelector('#messages'))app.querySelector('#messages').scrollTop=top;
+ settleChatArrival(app.querySelector('#messages'),before);
+ syncBubbleTheme(app);
  if(focused)app.querySelector('[name=message]')?.focus({preventScroll:true});
 }
 function animatePageEntry(target){
@@ -135,12 +157,15 @@ function paintSettingsSearch(input){
  app.querySelector('.settings-empty').hidden=matched;
 }
 function render(){
+ const arrival=page==='chat'&&outgoingArrival===state.active?captureChatArrival(app.querySelector('#messages'),{follow:true}):null;
+ outgoingArrival='';
  resetTopbarScroll();
  const scope=page+'/'+state.active;
  if(readerScope!==scope){reader.stop();readerScope=scope;}
  generation.reconcile();chatUI.generation=generation.view(state.active);
  for(const node of app.querySelectorAll('details')){if(node.open)opened.add(node.id);else opened.delete(node.id);}
  applyAppearance();
+ applyBubbleTheme(state.appearance.bubbleTheme,app);
  const desktopApp=findApp(page),utilityPage=['memory','settings','persona'].includes(page),immersive=page!=='home';
  const markup=`<div class="shell ${immersive?'immersive':''}"><div class="wallpaper" aria-hidden="true"></div><div class="shell-top-glass" aria-hidden="true"></div><main>${page==='chat'?chat(state,chatUI):page==='sessions'?sessions(state,sessionSearch,oldestFirst):`<div class="page-content ${page==='home'?'home-page':desktopApp||utilityPage?'desktop-app-page':''}">${desktopApp?appView(page,state,page==='app-music'?musicApp.ui:page==='app-gallery'?galleryApp.ui:page==='app-archives'?archivesApp.ui:page==='app-me'?meApp.ui:promptLibraries.ui[desktopApp.icon]||diaryApp.ui):page==='home'?home(state,homeEditor.ui):page==='memory'?memory(state,memoryFilter,memorySearch):page==='settings'?settings(state,backupManager.ui,settingsSection):page==='persona'?personaSettings(state,personaBack):`<header class="session-header">${backButton('chat','返回对话')}</header>${sessions(state)}`}</div>`}</main>${immersive?'':`<div class="nav-dock"><nav class="bottom-nav" aria-label="桌面快捷栏">${nav.filter(([p])=>p!=='home').map(([p,i,l])=>`<button data-action="${p}" aria-label="${l}" class="dock-launch"><span class="launcher-tile">${launcherIcon(i)}</span></button>`).join('')}</nav></div>`}</div>`;
  // Keep the wallpaper and its backdrop surface mounted between App pages.
@@ -161,6 +186,8 @@ function render(){
  if(search){search.value=settingsSearch;paintSettingsSearch(search);}
  const messages=document.querySelector('#messages');if(messages)messages.scrollTop=messages.scrollHeight;
  const input=app.querySelector('[name=message]');if(input){input.value=composeDraft;input.setSelectionRange(selection.start,selection.end);syncComposerAction(input);}resizeComposer();updateViewport();syncTray();chatMedia.sync();ledgerApp.sync();forumApp.sync();diaryApp.sync();takeawayApp.sync();shoppingApp.sync();phoneApp.sync();
+ if(arrival)settleChatArrival(messages,arrival);
+ syncBubbleTheme(app);
 }
 // Keep the wallpaper, dock and scroll container mounted during desktop updates.
 function renderHome(){
@@ -219,7 +246,12 @@ function handleAction(e){
  const target=e.target.closest('button');if(!target)return;
  if(target.dataset.open){if(state.active!==target.dataset.open){composeDraft='';chatUI.attachments=[];chatUI.replyTo=null;}state.active=target.dataset.open;persist();goto('chat');return;}
  const action=target.dataset.action;
- if(action==='generation-stop'){generation.stop(state.active);return;}
+ if(action==='generation-stop'){
+  const restoreFocus=e.detail===0&&document.activeElement===target;
+  generation.stop(state.active);
+  if(restoreFocus)app.querySelector('.send:not(:disabled), .voice-reply')?.focus({preventScroll:true});
+  return;
+ }
  if(action==='generation-retry'){void generation.retry(state.active);return;}
  if(action==='voice-reply'){if(!chatUI.voiceRecording&&!chatUI.voiceBusy&&!chatUI.generation?.hasUnsaved)void generation.generate(state.active);return;}
  if(action==='generation-copy'){const text=generation.pendingText(state.active);if(text&&navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>notify('回复已复制。')).catch(()=>notify('复制失败，请先尝试重试保存。'));return;}
@@ -263,6 +295,14 @@ function handleAction(e){
  else if(action==='customize')focusSettings(target.dataset.section||'appearance-settings');
  else if(action==='persona'){rememberSelection();personaBack=page;goto('persona');}
  else if(action==='theme'){state.theme=state.theme==='dark'?'light':'dark';persist();const y=app.querySelector('.page-content').scrollTop;render();app.querySelector('.page-content').scrollTop=y;}
+ else if(action==='bubble-theme'&&page==='app-appearance'){
+  const previous=state.appearance.bubbleTheme,next=normalizeBubbleTheme(target.dataset.themeId);
+  if(previous===next)return;
+  state.appearance.bubbleTheme=next;
+  if(!persist()){state.appearance.bubbleTheme=previous;return;}
+  applyBubbleTheme(next,app);
+  for(const option of target.closest('.bubble-theme-options').querySelectorAll('button'))option.setAttribute('aria-pressed',String(option===target));
+ }
  else if(action==='accent'){state.appearance.accent=target.dataset.color;persist();const y=app.querySelector('.page-content').scrollTop;render();app.querySelector('.page-content').scrollTop=y;}
  else if(action==='clear-image'){const key=target.dataset.key;if(!['wallpaper','splashWallpaper','userAvatar','aiAvatar'].includes(key))return;const snapshot=structuredClone(state);state.appearance[key]='';if(key==='aiAvatar')syncGlobalToActiveCharacter(state);if(!persist()){state=snapshot;return;}const y=app.querySelector('.page-content').scrollTop;render();app.querySelector('.page-content').scrollTop=y;}
  else if(action==='mood'){const name=acceptedHomeMood(target.dataset.mood,diaryMoods(state));if(!name)return;state.home.mood=name;persist();render();}
@@ -281,6 +321,12 @@ app.addEventListener('click',event=>{
  const target=event.target.closest('[data-transfer-action]');if(!target)return;
  const snapshot=structuredClone(state);
  try{settleTransfer(state,target.dataset.transferMessage,Number(target.dataset.transferIndex),target.dataset.transferAction);if(!persist()){state=snapshot;return;}render();}
+ catch(error){state=snapshot;notify(error.message);}
+});
+app.addEventListener('click',event=>{
+ const target=event.target.closest('[data-redpacket-action]');if(!target)return;
+ const snapshot=structuredClone(state);
+ try{openRedPacket(state,target.dataset.redpacketMessage,Number(target.dataset.redpacketIndex));if(!persist()){state=snapshot;return;}render();notify('已拆开红包。');}
  catch(error){state=snapshot;notify(error.message);}
 });
 sidebarDialog.addEventListener('click',e=>{if(e.target===sidebarDialog){const r=sidebarDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)sidebarDialog.close();}else handleAction(e);});
@@ -322,6 +368,16 @@ app.addEventListener('input',e=>{
 });
 app.addEventListener('change',async e=>{
  const t=e.target;
+ if(t.matches('[data-reply-stream-mode]')){
+  const previous=state.replyStreamMode;
+  state.replyStreamMode=normalizeStreamMode(t.value);
+  if(!persist()){
+   state.replyStreamMode=previous;
+   render();
+   app.querySelector('[data-reply-stream-mode]+button')?.focus({preventScroll:true});
+  }
+  return;
+ }
  if(t.matches('[data-feature-api] [name=presetId]')){
   const preset=providerPresetChoices().find(item=>item.id===t.value);
   t.form.querySelector('datalist').replaceChildren(...(preset?.models||[]).map(id=>new Option(id,id)));
@@ -365,6 +421,7 @@ finishSplash({wallpaper:state.appearance.splashWallpaper}).catch(()=>{document.q
 function rememberSelection(){const input=app.querySelector('[name=message]');if(input)selection={start:input.selectionStart,end:input.selectionEnd};}
 function syncComposerAction(input){
  const submit=input.form.querySelector('.send');
+ if(!submit)return;
  const hasDraft=Boolean(input.value.trim()||chatUI.attachments.length);
  const canReply=state.sessions.find(s=>s.id===state.active)?.messages.at(-1)?.role==='user';
  const reply=!hasDraft&&canReply;

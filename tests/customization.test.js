@@ -2,6 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createState,normalizeState,daysTogether,saveMemory,isExpired,loadState,saveState,STORAGE_KEY} from '../src/store.js';
 import {home,chat,settings,memory,memoryEditor} from '../src/views.js';
+test('bubble theme restores from saved appearance and defaults safely for old or invalid data',()=>{
+ const state=createState();
+ assert.equal(state.appearance.bubbleTheme,'frosted');
+ delete state.appearance.bubbleTheme;
+ assert.equal(normalizeState(state).appearance.bubbleTheme,'frosted');
+ state.appearance.bubbleTheme='liquid-glass';
+ assert.equal(normalizeState(JSON.parse(JSON.stringify(state))).appearance.bubbleTheme,'liquid-glass');
+ state.appearance.bubbleTheme='unknown';
+ assert.equal(normalizeState(state).appearance.bubbleTheme,'frosted');
+});
 test('v1 migration keeps existing messages and introduces appearance, widgets, memories',()=>{
  const state=createState();state.version=1;delete state.appearance;delete state.home;delete state.memories;
  state.sessions[0].messages.push({id:'message',role:'user',text:'原来的聊天',time:123});

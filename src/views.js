@@ -3,14 +3,14 @@ import {personaVoiceSettings} from './speech/persona.js';
 import {generationNote} from './chat-api/view.js';
 import {configuredModel,configuredPreset} from './chat-api/context.js';
 import {featureApiForm} from './feature-api.js';
-import {providerForm,providerChoices,providerPresetChoices,chatProviderSettings} from './provider.js';
+import {apiSelect,providerForm,providerChoices,providerPresetChoices,chatProviderSettings} from './provider.js';
 import { diaryMoods } from './apps/diary/model.js';
 import { renderMoodGraphic } from './apps/diary/view.js';
 import {renderMoomBody,splitMoomContent} from './apps/moom/message.js';
 import {conversationTimeline,savedStoryScenes,splitLiveReply} from './chat-content/live.js';
 import {backupPanel} from './backup/view.js';
 import {musicIcon} from './apps/music/icons.js';
-import {reasoningTrigger,reasoningPending,reasoningSheet,replyPreview,messageAttachments,renderLiveRow,voiceComposer,voiceCaptureLayer} from './chat-content/view.js';
+import {reasoningTrigger,reasoningPending,reasoningSheet,replyPreview,messageAttachments,renderLiveRow,generationStopButton,voiceComposer,voiceCaptureLayer} from './chat-content/view.js';
 import {formatVoiceTime} from './chat-content/model.js';
 import {expressionContents} from './expressions/view.js';
 import { drawerHeader } from './drawer.js';
@@ -22,8 +22,18 @@ import { icon } from './icons.js';
 import { daysTogether, isExpired, orderedSessions } from './store.js';
 import { avatar, escape, button, field, appPageHeader, sidebarButton, sidebarHeader, sidebarNavigation } from './ui.js';
 export { avatar, escape, button, field } from './ui.js';
+function assistantBody(state,message,streaming=false){
+ return splitLiveReply(message.text,{streaming}).map((part,index)=>{
+  if(part.kind==='offline')return `<div class="conversation-prose">${renderMoomBody(part.text)}</div>`;
+  if(part.kind==='center')return `<p class="conversation-live-center" data-live-part="center">${escape(part.text.replace(/\b(char|user)\b/gi,(_,name)=>name.toLowerCase()==='char'?state.persona.name:state.home.userName))}</p>`;
+  return renderLiveRow(part,state,{message,index,preview:streaming});
+ }).join('');
+}
+export function pendingChatReply(state,draft){
+ return reasoningPending(draft?.id,draft?.text?assistantBody(state,draft,true):'');
+}
 function timelineMessage(state,session,message){
- if(message.transferReceipt){const r=message.transferReceipt;return `<article class="message ${message.role}">${renderLiveRow({kind:'transfer',role:message.role,...r},state,{receipt:true})}</article>`;}
+ if(message.transferReceipt){const r=message.transferReceipt;return `<article class="message ${message.role}" data-arrival-message="${escape(message.id)}">${renderLiveRow({kind:'transfer',role:message.role,...r},state,{message,receipt:true})}</article>`;}
  if(message.story){
   const content=['say','act'].includes(message.kind)?{body:message.text}:splitMoomContent(message.text,message.reasoningSummary);
   const time=new Date(message.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
@@ -35,13 +45,9 @@ function timelineMessage(state,session,message){
    '<p class="conversation-story-meta">'+escape([time,message.statusText].filter(Boolean).join(' · '))+'</p></div></article>';
  }
  const assistant=message.role==='assistant',formatted=assistant&&Boolean(message.text);
- const body=formatted?splitLiveReply(message.text).map((part,index)=>{
-  if(part.kind==='offline')return `<div class="conversation-prose">${renderMoomBody(part.text)}</div>`;
-  if(part.kind==='center')return `<p class="conversation-live-center" data-live-part="center">${escape(part.text.replace(/\b(char|user)\b/gi,(_,name)=>name.toLowerCase()==='char'?state.persona.name:state.home.userName))}</p>`;
-  return renderLiveRow(part,state,{message,index});
- }).join(''):message.text?`<div class="message-text">${escape(message.text)}</div>`:'';
+ const body=formatted?assistantBody(state,message):message.text?`<div class="message-text">${escape(message.text)}</div>`:'';
  const voiceOnly=!message.text&&!message.replyTo&&message.attachments?.length===1&&message.attachments[0].kind==='voice';
- return `<article class="message ${message.role}">${reasoningTrigger(message)}<div class="bubble ${formatted?'conversation-reply':''} ${voiceOnly?'voice-only':''}" tabindex="0" data-message-id="${escape(message.id)}" aria-label="${assistant?'AI 消息':'我的消息'}，长按或右键打开操作">${replyPreview(message.replyTo,session)}${body}${messageAttachments(message.attachments,message)}</div><div class="message-meta">${new Date(message.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})} · 仅保存本机</div></article>`;
+ return `<article class="message ${message.role}" data-arrival-message="${escape(message.id)}">${reasoningTrigger(message)}<div class="bubble ${formatted?'conversation-reply':''} ${voiceOnly?'voice-only':''}" ${formatted?'':`data-arrival-bubble="${escape(message.id)}"`}${!assistant&&message.text&&!message.attachments?.length?' data-bubble-surface="text"':''} tabindex="0" data-message-id="${escape(message.id)}" aria-label="${assistant?'AI 消息':'我的消息'}，长按或右键打开操作">${replyPreview(message.replyTo,session)}${body}${messageAttachments(message.attachments,message)}</div><div class="message-meta">${new Date(message.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})} · 仅保存本机</div></article>`;
 }
 
 function sessionPresetChoices(state,session){
@@ -63,7 +69,7 @@ export function chat(state,ui={}) {
  const activePreset=configuredPreset(state,s);
  const peerStatus=[configuredModel(state.provider,s)||'尚未配置模型',activePreset?.name].filter(Boolean).join(' · ');
  const menu=tray==='reasoning'?reasoningSheet(thought):tray==='expressions'?`<section class="chat-tray glass bottom-sheet expression-tray" role="dialog" aria-modal="true" tabindex="-1" aria-label="表情与颜文字">${expressionContents(state,ui)}</section>`:tray==='attachments'?`<section class="chat-tray glass bottom-sheet compact-tray" role="dialog" aria-modal="true" tabindex="-1" aria-label="添加附件">${drawerHeader({title:'添加附件'})}<div class="attachment-options"><button data-action="pick-camera">${icon('camera')}相机</button><button data-action="pick-image">${icon('image')}图片</button><button data-action="pick-file">${icon('file')}文件</button></div><button class="mcp-entry" data-action="open-mcp">${icon('puzzle')}<span>MCP<small>工具配置</small></span>${icon('chevron')}</button><p class="hint">图片保存在消息中；普通文件仅保留名称和大小。</p></section>`:tray==='models'?`<section class="chat-tray glass bottom-sheet compact-tray spark-tray" role="dialog" aria-modal="true" tabindex="-1" aria-label="模型与预设">${drawerHeader({title:'本轮对话'})}<div class="drawer-scroll"><div class="spark-group"><div class="spark-group-head"><span>模型</span><button class="text-link" data-action="configure-model">管理模型配置 ${icon('chevron')}</button></div>${providerChoices(state.provider,s.model)}</div><div class="spark-group"><div class="spark-group-head"><span>对话预设</span><button class="text-link" data-action="open-presets">打开预设 ${icon('chevron')}</button></div>${sessionPresetChoices(state,s)}</div></div></section>`:'';
- return `<section class="chat-view"><header class="chat-header">${sidebarButton('open-sidebar','打开侧边栏')}<button class="peer" data-action="persona" aria-label="打开对话资料">${avatar(state,'ai','peer-avatar')}<span class="peer-details"><strong>${escape(state.persona.name)}</strong><small>${escape(peerStatus)}</small></span></button><div class="chat-header-actions"><button class="model-trigger" data-action="toggle-models" aria-label="切换模型与预设" aria-expanded="${tray==='models'}"><span aria-hidden="true">✦</span></button></div></header><div class="messages" id="messages" aria-label="聊天记录"><div class="date-line">${new Date(s.created).toLocaleDateString('zh-CN',{month:'long',day:'numeric'})} · ${escape(s.title)}</div>${timeline.map(message=>timelineMessage(state,s,message)).join('')}${ui.generation?.busy?reasoningPending():''}</div><footer class="composer-wrap"><form id="compose" class="composer glass">${generationNote(ui.generation)}${replyPreview(ui.replyTo,s,{draft:true})}${ui.voiceBusy?'<p class="voice-import-state" role="status">正在读取语音…</p>':''}<div class="pending-attachments">${(ui.attachments||[]).map(a=>`<div class="pending-file">${a.data?`<img src="${escape(a.data)}" alt="">`:(a.kind==='voice'?musicIcon('headphones'):icon('file'))}<span>${a.kind==='voice'?`语音 · ${formatVoiceTime(a.voice?.duration)}`:escape(a.name)}</span>${button('remove-attachment','close','移除附件',`data-id="${escape(a.id)}"`)}</div>`).join('')}</div>${ui.voiceMode?voiceComposer(s.messages.at(-1)?.role==='user'):`<div class="compose-row">${button('toggle-attachments','plus','添加附件',`aria-expanded="${tray==='attachments'}"`)}<textarea name="message" rows="1" maxlength="12000" aria-label="消息" placeholder="消息…"></textarea><div class="composer-actions"><button type="button" data-voice-action="mode" aria-label="切到语音输入" title="语音输入">${icon('voice-mode')}</button>${button('toggle-expressions','mood','表情包与颜文字',`aria-expanded="${tray==='expressions'}"`)}<button class="send" type="submit" data-mode="send" aria-label="发送消息"><span class="send-plane">${icon('send')}</span><span class="send-reply">${icon('paw-print')}</span></button></div></div>`}</form><input id="chat-camera" type="file" accept="image/*" capture="environment" hidden><input id="chat-images" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><input id="chat-files" type="file" multiple hidden></footer>${ui.voiceMode?voiceCaptureLayer():''}${menu?`<button class="tray-backdrop" data-action="close-tray" tabindex="-1" aria-label="关闭弹窗"></button>${menu}`:''}</section>`;
+ return `<section class="chat-view"><header class="chat-header">${sidebarButton('open-sidebar','打开侧边栏')}<button class="peer" data-action="persona" aria-label="打开对话资料">${avatar(state,'ai','peer-avatar')}<span class="peer-details"><strong>${escape(state.persona.name)}</strong><small>${escape(peerStatus)}</small></span></button><div class="chat-header-actions"><button class="model-trigger" data-action="toggle-models" aria-label="切换模型与预设" aria-expanded="${tray==='models'}"><span aria-hidden="true">✦</span></button></div></header><div class="messages" id="messages" aria-label="聊天记录"><div class="date-line">${new Date(s.created).toLocaleDateString('zh-CN',{month:'long',day:'numeric'})} · ${escape(s.title)}</div>${timeline.map(message=>timelineMessage(state,s,message)).join('')}${ui.generation?.busy?pendingChatReply(state,ui.generation.draft):''}</div><footer class="composer-wrap"><form id="compose" class="composer glass">${generationNote(ui.generation)}${replyPreview(ui.replyTo,s,{draft:true})}${ui.voiceBusy?'<p class="voice-import-state" role="status">正在读取语音…</p>':''}<div class="pending-attachments">${(ui.attachments||[]).map(a=>`<div class="pending-file">${a.data?`<img src="${escape(a.data)}" alt="">`:(a.kind==='voice'?musicIcon('headphones'):icon('file'))}<span>${a.kind==='voice'?`语音 · ${formatVoiceTime(a.voice?.duration)}`:escape(a.name)}</span>${button('remove-attachment','close','移除附件',`data-id="${escape(a.id)}"`)}</div>`).join('')}</div>${ui.voiceMode?voiceComposer(s.messages.at(-1)?.role==='user',ui.generation?.busy):`<div class="compose-row">${button('toggle-attachments','plus','添加附件',`aria-expanded="${tray==='attachments'}"`)}<textarea name="message" rows="1" maxlength="12000" aria-label="消息" placeholder="消息…"></textarea><div class="composer-actions"><button type="button" data-voice-action="mode" aria-label="切到语音输入" title="语音输入">${icon('voice-mode')}</button>${button('toggle-expressions','mood','表情包与颜文字',`aria-expanded="${tray==='expressions'}"`)}${ui.generation?.busy?generationStopButton():`<button class="send" type="submit" data-mode="send" aria-label="发送消息"><span class="send-plane">${icon('send')}</span><span class="send-reply">${icon('paw-print')}${icon('paw-print')}</span></button>`}</div></div>`}</form><input id="chat-camera" type="file" accept="image/*" capture="environment" hidden><input id="chat-images" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><input id="chat-files" type="file" multiple hidden></footer>${ui.voiceMode?voiceCaptureLayer():''}${menu?`<button class="tray-backdrop" data-action="close-tray" tabindex="-1" aria-label="关闭弹窗"></button>${menu}`:''}</section>`;
 }
 function conversationRow(state,s,compact=false){
  const last=conversationTimeline(state,s).at(-1);
@@ -125,6 +131,7 @@ export function personaSettings(state,backAction) {
 }
 const settingsGroups=[
  ['API',[['model-settings','API 预设','key','接口 密钥 key']]],
+ ['对话',[['ai-reply-settings','AI 回复','chat','流式模式 SSE 输出']]],
  ['功能连接',[
   ['chat-settings','对话','chat'],
   ['image-settings','图片生成','image','生图 绘图'],
@@ -143,6 +150,9 @@ function settingsContents(section,state,backupUI){
  switch(section){
   case 'model-settings':return providerForm(state.provider);
   case 'chat-settings':return chatProviderSettings(state.provider);
+  case 'ai-reply-settings':return `${apiSelect('流式模式',[
+   {value:'auto',label:'自动（推荐）'},{value:'stream',label:'使用流式'},{value:'off',label:'关闭流式'},
+  ],state.replyStreamMode,'data-reply-stream-mode')}<p class="hint">自动模式会尝试边接收边显示回复，接口明确拒绝流式请求时改用整段回复。</p>`;
   case 'image-settings':
   case 'embedding-settings':return featureApiForm(section,state.featureApis?.[section],providerPresetChoices());
   case 'speech-settings':return speechSettings(state.persona.voiceId,'tts');

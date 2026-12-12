@@ -1,11 +1,13 @@
+@import '../chat-themes/frosted/style.css';
+
 /* Quiet message details: fine type, generous breathing room and neutral glass. */
 .message{gap:0;margin:22px 0}
 .reasoning-trigger{display:inline-flex;align-items:center;min-height:44px;margin:0 0 3px;padding:0 4px;white-space:nowrap;font:italic 15px/1.5 var(--font-en);letter-spacing:.07em;color:var(--ink)}
-.message.reasoning-pending{flex-direction:row;justify-content:space-between}
+.reasoning-pending-head{display:flex;align-items:center;width:100%}
+.reasoning-pending .conversation-reply{pointer-events:none}
 .reasoning-text{position:relative;display:inline-flex;align-items:baseline}
 .reasoning-dots{position:absolute;inset-inline-start:100%;inset-block-end:0;width:3ch;margin-inline-start:2px;font:12px/1.5 monospace;letter-spacing:0;clip-path:inset(0);animation:reasoning-dots 1.5s step-end infinite}
 @keyframes reasoning-dots{0%{clip-path:inset(0 100% 0 0)}25%{clip-path:inset(0 66.667% 0 0)}50%{clip-path:inset(0 33.333% 0 0)}75%{clip-path:inset(0)}}
-.reasoning-stop{min-width:44px;min-height:44px;padding:0 4px;font-size:12px;color:var(--muted)}
 @keyframes thought-breathe{50%{opacity:.4}}
 .chat-view>.reasoning-tray.bottom-sheet{max-height:min(680px,82dvh,var(--drawer-safe-height))}
 .reasoning-intro{display:flex;align-items:baseline;gap:14px;padding:8px 7px 6px}
@@ -14,33 +16,14 @@
 .reasoning-intro time{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .reasoning-tray .reasoning-content{min-height:80px;margin:0;padding:14px 7px;border:0;border-radius:0;background:none;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.95 var(--font-ui);color:var(--ink);user-select:text}
 .reasoning-content p+p{margin-top:16px}
-/* ===== 聊天卡片用色 =====
-   对方是中性白色毛玻璃，自己走 accent。深色模式使用中性烟灰。
-   小字用 --quiet，比 --muted 更靠近正文色，夜间也读得清。
-   拉黑的颜色在全站主题里的 --warning，这里不要写色值。 */
+/* Shared bubble geometry and secondary text. */
 :root{
   --quiet:color-mix(in srgb,var(--ink) 70%,var(--muted));
-  --bubble-neutral:255 255 255;
-  --bubble-other-alpha:.18;
-  --bubble-user-ink:12%;
-  --bubble-user-alpha:var(--bubble-other-alpha);
   --bubble-radius:22px;
   --bubble-tail:8px;
   --bubble-pad-y:13px;
   --bubble-pad-x:16px;
   --row-gap:14px;
-  --bubble-other-fill:color-mix(in srgb,rgb(var(--bubble-neutral) / calc(var(--bubble-other-alpha) * var(--glass-soften))),rgb(var(--bubble-neutral)) calc(var(--glass-solid) * 100%));
-  --bubble-user-tint:color-mix(in srgb,var(--accent) var(--bubble-user-ink),rgb(var(--bubble-neutral)));
-  --bubble-user-fill:color-mix(in srgb,color-mix(in srgb,var(--bubble-user-tint) calc(var(--bubble-user-alpha) * var(--glass-soften) * 100%),transparent),var(--bubble-user-tint) calc(var(--glass-solid) * 100%));
-  --bubble-other-rim:rgb(255 255 255 / .14);
-  --bubble-shadow:inset 0 1px 0 rgb(255 255 255 / .12),0 4px 18px rgb(35 40 48 / .025);
-  --bubble-user-rim:var(--bubble-other-rim);
-}
-:root[data-theme=dark]{
-  --bubble-neutral:42 44 50;
-  --bubble-other-alpha:.22;
-  --bubble-other-rim:rgb(255 255 255 / .07);
-  --bubble-shadow:inset 0 1px 0 rgb(255 255 255 / .045),0 4px 18px rgb(0 0 0 / .07);
 }
 
 /* ===== 文字气泡 =====
@@ -49,18 +32,11 @@
   padding:var(--bubble-pad-y) var(--bubble-pad-x);
   border-radius:var(--bubble-radius);
   border-bottom-left-radius:var(--bubble-tail);
-  background:var(--bubble-other-fill);
-  border:1px solid var(--bubble-other-rim);
-  box-shadow:var(--bubble-shadow);
-  backdrop-filter:blur(18px) saturate(110%);
-  -webkit-backdrop-filter:blur(18px) saturate(110%);
   font-size:14px;
   line-height:1.65;
 }
 .user .bubble,
 .conversation-live-row.is-user .bubble{
-  background:var(--bubble-user-fill);
-  border-color:var(--bubble-user-rim);
   border-bottom-left-radius:var(--bubble-radius);
   border-bottom-right-radius:var(--bubble-tail);
 }
@@ -86,11 +62,6 @@
 }
 .message.is-reference-target .bubble{outline:2px solid rgb(var(--tint) / .65);outline-offset:5px;transition:outline-color 250ms}
 .message.is-reference-target{scroll-margin-block:40px}
-@supports not (backdrop-filter:blur(1px)){
-  .bubble{background:rgb(var(--bubble-neutral));box-shadow:none}
-  .user .bubble,.conversation-live-row.is-user .bubble{background:var(--bubble-user-fill)}
-  .message .conversation-reply.bubble,.message .bubble.voice-only{background:none}
-}
 
 /* ===== 引用框 =====
    嵌在主气泡里：上是名字和原文，下面才是回复。输入栏里的待发送引用用同一套。 */
@@ -235,6 +206,24 @@
 .composer-actions .send[data-mode=reply]{background:rgb(var(--tint) / .16)}
 .composer-actions .send[data-mode=send] .send-reply,
 .composer-actions .send[data-mode=reply] .send-plane{display:none}
+.compose-row .generation-stop{position:relative}
+.generation-stop-ripple{
+ position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;
+ background:color-mix(in srgb,rgb(var(--tint) / .53) 75%,rgb(36 52 73 / .32));
+ box-shadow:inset 0 0 0 1px rgb(255 255 255 / .32),0 1px 4px rgb(36 52 73 / .15);
+}
+.generation-stop-ripple>i{width:9px;height:9px;border-radius:50%;background:white;box-shadow:0 0 5px rgb(255 255 255 / .55)}
+.generation-stop-ripple::before,.generation-stop-ripple::after{
+ content:"";position:absolute;inset:3px;border:1px solid rgb(255 255 255 / .88);border-radius:50%;
+ background:rgb(255 255 255 / .18);animation:composer-stop-ripple 1.45s ease-out infinite;pointer-events:none;
+}
+.generation-stop-ripple::after{animation-delay:-.725s}
+.generation-stop:active .generation-stop-ripple{transform:scale(.92)}
+@keyframes composer-stop-ripple{from{transform:scale(.42);opacity:.8}to{transform:scale(1.23);opacity:0}}
+@media(prefers-reduced-motion:reduce){
+ .generation-stop-ripple::before,.generation-stop-ripple::after{animation:none;background:none;opacity:.65}
+ .generation-stop-ripple::after{transform:scale(.62)}
+}
 .compose-row [aria-expanded=true]{background:rgb(var(--tint) / .1)}
 .composer .pending-attachments:empty{display:none}.composer .pending-attachments:not(:empty){padding:7px 6px 8px}
 .composer .reply-compose{margin:6px 7px 5px;padding-bottom:9px}.composer .voice-import-state{padding:9px 10px 5px}
@@ -313,6 +302,37 @@
 .transfer-done{color:var(--quiet)}
 .transfer-foot button{border-radius:0;cursor:pointer;min-width:0}
 .transfer-foot button:hover{background:rgb(var(--tint) / .1)}
+/* ===== 红包卡片 ===== */
+.live-redpacket{
+ --redpacket-width:214px;
+ width:min(var(--redpacket-width),100%);
+ overflow:hidden;
+ border-radius:20px;
+}
+.conversation-live-row .live-stack:has(>.live-redpacket){width:214px}
+.redpacket-body{display:flex;align-items:center;gap:12px;padding:14px 16px}
+.redpacket-seal{
+ display:grid;
+ place-items:center;
+ flex-shrink:0;
+ width:40px;
+ height:40px;
+ border-radius:50%;
+ border:1px solid var(--hairline);
+ background:rgb(var(--tint) / .18);
+ color:var(--muted);
+ font-size:16px;
+ font-weight:550;
+}
+.live-redpacket.is-done .redpacket-seal{background:rgb(var(--tint) / .1);opacity:.7}
+.redpacket-copy{min-width:0}
+.redpacket-title{font-size:14px;font-weight:550;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.redpacket-sub{margin-top:3px;font-size:11px;line-height:1.4;color:var(--quiet)}
+.redpacket-foot{display:flex;min-height:42px;border-top:1px solid var(--hairline);font-size:13px}
+.redpacket-open,.redpacket-done{flex:1;display:grid;place-items:center;padding:8px;text-align:center;font-weight:500}
+.redpacket-open{color:color-mix(in srgb,var(--accent) 58%,var(--ink));cursor:pointer;border-radius:0}
+.redpacket-open:hover{background:rgb(var(--tint) / .1)}
+.redpacket-done{color:var(--quiet)}
 .voice-import-state{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .compose-row .voice-hold{flex:1;min-width:0;width:auto;border-radius:22px;background:rgb(var(--tint) / .12);font-size:14px;font-weight:550;touch-action:none;user-select:none;-webkit-touch-callout:none}
 .voice-compose-row .voice-reply{background:rgb(var(--tint) / .16)}

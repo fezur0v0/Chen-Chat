@@ -1,7 +1,10 @@
 import {splitLiveReply} from './live.js';
-const signature=part=>JSON.stringify([part.role,part.amount,part.note]);
+const signature=part=>part.kind==='redpacket'?JSON.stringify(['redpacket',part.role,part.greeting]):JSON.stringify([part.role,part.amount,part.note]);
 export function transferStatus(message,index,part){
  return message?.transferStates?.find(item=>item.index===index&&item.signature===signature(part))?.status||part.status;
+}
+export function redpacketStatus(message,index,part){
+ return transferStatus(message,index,part);
 }
 export function normalizeTransferFields(message){
  const result={},valid=item=>item&&Number.isInteger(item.index)&&item.index>=0&&item.index<12000&&typeof item.signature==='string'&&item.signature.length<=12000&&['done','refused'].includes(item.status);
@@ -23,4 +26,13 @@ export function settleTransfer(state,id,index,status,now=Date.now()){
  message.transferStates=[...(message.transferStates||[]).filter(item=>item.index!==index),data];
  const receipt={id:crypto.randomUUID(),role:'user',text:`${status==='done'?'已收款':'已退还'} ${part.amount}`,time:now,status:'local',attachments:[],transferReceipt:{...data,messageId:id,amount:part.amount,note:part.note}};
  session.messages.push(receipt);return receipt;
+}
+export function openRedPacket(state,id,index){
+ const session=state.sessions.find(item=>item.id===state.active),message=session?.messages.find(item=>item.id===id);
+ const part=message?.role==='assistant'?splitLiveReply(message.text)[index]:null;
+ if(!part||part.kind!=='redpacket'||part.role!=='assistant')throw new Error('这不是待拆开的红包。');
+ if(redpacketStatus(message,index,part)!=='pending')throw new Error('这个红包已经拆开过了。');
+ const data={index,signature:signature(part),status:'done'};
+ message.transferStates=[...(message.transferStates||[]).filter(item=>item.index!==index),data];
+ return part;
 }

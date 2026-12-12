@@ -1,0 +1,127 @@
+/* Liquid Glass theme for online bubbles, voice bars, transfer cards and red packets.
+   Pairs with ./engine.js WebGL2 refraction lenses; keeps a crisp pure-CSS fallback when WebGL2 is unavailable. */
+
+:root[data-bubble-theme=liquid-glass]{
+ --lg-peer-bg:rgb(255 255 255 / .20);
+ --lg-user-bg:color-mix(in srgb,var(--accent) 12%,rgb(255 255 255 / .22));
+ --lg-rim:rgb(255 255 255 / .74);
+ --lg-glint:rgb(255 255 255 / .62);
+ --lg-shade:rgb(22 34 56 / .14);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark]{
+ --lg-peer-bg:rgb(24 29 40 / .30);
+ --lg-user-bg:color-mix(in srgb,var(--accent) 18%,rgb(24 29 40 / .32));
+ --lg-rim:rgb(235 244 255 / .28);
+ --lg-glint:rgb(235 244 255 / .24);
+ --lg-shade:rgb(0 0 0 / .40);
+}
+
+/* Shared optical lens host setup on all chat bubble & card surfaces */
+:root[data-bubble-theme=liquid-glass] .chat-view :is(
+ .message.user > .bubble:not(.voice-only),
+ .live-stack > .bubble:not(.live-image),
+ .voice-message,
+ .live-transfer,
+ .live-redpacket
+){
+ position:relative;
+ isolation:isolate;
+ transform:translate3d(var(--lg-tx,0px),var(--lg-ty,0px),0) scale(var(--lg-sx,1),var(--lg-sy,1));
+ transform-origin:center;
+ will-change:transform;
+ background:
+  linear-gradient(155deg,var(--lg-glint),transparent 30%,transparent 75%,var(--lg-shade)),
+  var(--lg-peer-bg);
+ border:1px solid var(--lg-rim);
+ box-shadow:
+  inset 0 1.5px 1px var(--lg-glint),
+  inset 0 -1.5px 2px var(--lg-shade),
+  0 8px 22px -8px var(--lg-shade);
+ -webkit-backdrop-filter:blur(6px) saturate(145%);
+ backdrop-filter:blur(6px) saturate(145%);
+}
+
+/* User side subtle accent glass */
+:root[data-bubble-theme=liquid-glass] .chat-view :is(
+ .message.user > .bubble:not(.voice-only),
+ .message.user .voice-message,
+ .conversation-live-row.is-user .live-stack > .bubble:not(.live-image),
+ .conversation-live-row.is-user .live-transfer,
+ .conversation-live-row.is-user .live-redpacket
+){
+ background:
+  linear-gradient(155deg,var(--lg-glint),transparent 30%,transparent 75%,var(--lg-shade)),
+  var(--lg-user-bg);
+}
+
+/* Once WebGL2 lens is active on a host, let the lens canvas carry all background, refraction, rim & shadow */
+:root[data-bubble-theme=liquid-glass] .chat-view [data-lg-ready]{
+ background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+:root[data-bubble-theme=liquid-glass] .chat-view :is(.live-transfer,.live-redpacket)[data-lg-ready]{
+ box-shadow:0 10px 24px -10px var(--lg-shade)!important;
+}
+.lg-lens-canvas{
+ position:absolute;
+ inset:-26px;
+ width:calc(100% + 52px);
+ height:calc(100% + 52px);
+ pointer-events:none;
+ z-index:-1;
+}
+.lg-lens-canvas.is-flush{
+ inset:0;
+ width:100%;
+ height:100%;
+}
+
+/* Voice bar droplet play button & clear glass transcript */
+:root[data-bubble-theme=liquid-glass] .chat-view .voice-play::before{
+ background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 78%,#fff),var(--accent));
+ border:1px solid rgb(255 255 255 / .55);
+ box-shadow:inset 0 1px 1px rgb(255 255 255 / .65),0 3px 10px color-mix(in srgb,var(--accent) 36%,transparent);
+}
+:root[data-bubble-theme=liquid-glass] .chat-view .live-voice-text,
+:root[data-bubble-theme=liquid-glass] .chat-view .voice-transcript{
+ background:rgb(255 255 255 / .30);
+ border-color:rgb(255 255 255 / .46);
+ -webkit-backdrop-filter:blur(8px) saturate(135%);
+ backdrop-filter:blur(8px) saturate(135%);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .chat-view .live-voice-text,
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .chat-view .voice-transcript{
+ background:rgb(16 20 30 / .42);
+ border-color:rgb(255 255 255 / .18);
+}
+
+/* Transfer & red-packet interior dividers stay crisp over clear glass */
+:root[data-bubble-theme=liquid-glass] .chat-view .transfer-foot,
+:root[data-bubble-theme=liquid-glass] .chat-view .redpacket-foot{
+ border-top-color:rgb(255 255 255 / .32);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .chat-view .transfer-foot,
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .chat-view .redpacket-foot{
+ border-top-color:rgb(255 255 255 / .14);
+}
+:root[data-bubble-theme=liquid-glass] .chat-view .transfer-refuse{
+ border-left-color:rgb(255 255 255 / .32);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .chat-view .transfer-refuse{
+ border-left-color:rgb(255 255 255 / .14);
+}
+:root[data-bubble-theme=liquid-glass] .chat-view .quote-box{
+ background:rgb(255 255 255 / .16);
+ border:1px solid rgb(255 255 255 / .32);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .chat-view .quote-box{
+ background:rgb(14 18 28 / .28);
+ border-color:rgb(255 255 255 / .16);
+}
+
+@media(prefers-reduced-motion:reduce){
+ :root[data-bubble-theme=liquid-glass] .chat-view [data-lg-ready]{transform:none!important}
+}

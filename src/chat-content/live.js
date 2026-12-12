@@ -1,7 +1,7 @@
 const liveTag=/<(\/?live)\s*>/gi;
 const rolePrefix=/^(char|user)\s*[:：]\s*/i;
 const centerPrefix=/^\[(时间|系统|拍一拍|撤回)\]\s*/;
-const specialPrefix=/^\[(语音|图片|转账|引用|拉黑|拒收)\]\s*/;
+const specialPrefix=/^\[(语音|图片|转账|红包|引用|拉黑|拒收)\]\s*/;
 
 function fields(value,count){
  const parts=String(value||'').trim().split(/\s*[|｜]\s*/);
@@ -39,6 +39,12 @@ function parseBubble(role,body){
   const status=pieces.length>1?({'已收款':'done','已退还':'refused','已拒收':'refused'}[pieces.at(-1)]||'pending'):'pending';
   return {kind:'transfer',role,amount,note:status!=='pending'?pieces.slice(0,-1).join('|'):noteRaw,status,text:amount?`转账 ${amount}`:'转账'};
  }
+ if(type==='红包'){
+  const [greetingRaw,statusRaw]=fields(rest,2);
+  const status=({'已领取':'done','已拆开':'done'}[statusRaw]||'pending');
+  const greeting=greetingRaw||'恭喜发财，万事顺意';
+  return {kind:'redpacket',role,greeting,status,text:`红包 ${greeting}`};
+ }
  if(type==='引用'){
   const [quote,reply]=fields(rest,2);
   return {kind:'quote',role,quote,text:reply};
@@ -49,17 +55,24 @@ function parseBubble(role,body){
 }
 
 function appendLine(current,line){
- const key=current.kind==='transfer'?'note':'text';
+ const key=current.kind==='transfer'?'note':current.kind==='redpacket'?'greeting':'text';
  current[key]=current[key]?`${current[key]}\n${line}`:line;
 }
 
-function onlineRows(body){
+function onlineRows(body,streaming=false){
  const rows=[];
  let current,lastUser;
- for(const raw of body.split(/\r?\n/)){
+ const lines=body.split(/\r?\n/);
+ for(const [index,raw] of lines.entries()){
   const line=raw.trim();if(!line)continue;
+  const prefix=rolePrefix.exec(line);
+  if(streaming&&index===lines.length-1){
+   const word=line.toLowerCase(),content=prefix?line.slice(prefix[0].length):line;
+   if(!prefix&&['char','user'].some(role=>role.startsWith(word)))continue;
+   if(content.startsWith('[')&&['[时间]','[系统]','[拍一拍]','[撤回]','[已读]','[语音]','[图片]','[转账]','[红包]','[引用]','[拉黑]','[拒收]'].some(tag=>tag.startsWith(content)||content.startsWith(tag)))continue;
+  }
   if(line==='[已读]'){if(lastUser)lastUser.read=true;continue;}
-  const prefix=rolePrefix.exec(line),center=centerPrefix.exec(line);
+  const center=centerPrefix.exec(line);
   if(center){rows.push({kind:'center',text:line.slice(center[0].length)});current=null;continue;}
   if(prefix||!current){
    const role=prefix?.[1].toLowerCase()==='user'?'user':'assistant';
@@ -68,14 +81,18 @@ function onlineRows(body){
    if(current.role==='user')lastUser=current;
   }else appendLine(current,line);
  }
- return rows.filter(row=>row.text||row.quote||row.kind==='voice'||row.kind==='transfer');
+ return rows.filter(row=>row.text||row.quote||row.kind==='voice'||row.kind==='transfer'||row.kind==='redpacket');
 }
 
-export function splitLiveReply(text){
+export function splitLiveReply(text,{streaming=false}={}){
+ if(streaming){
+  text=text.replace(/^\s*(?:```(?:text|xml|html)?(?:\r?\n|$)|`{1,2}$)/i,'');
+  text=text.replace(/<\/?(?:l(?:i(?:v(?:e\s*)?)?)?)?$/i,'').replace(/\r?\n`{1,3}$/,'');
+ }
  const parts=[];
  let online=false,cursor=0,buffer='';
- function flush(){
-  if(online)parts.push(...onlineRows(buffer));
+ function flush(partial=false){
+  if(online)parts.push(...onlineRows(buffer,partial));
   else if(buffer.trim())parts.push({kind:'offline',text:buffer.trim()});
   buffer='';
  }
@@ -84,7 +101,7 @@ export function splitLiveReply(text){
   const opening=match[1][0]!=='/';
   if(opening!==online){flush();online=opening;}
  }
- buffer+=text.slice(cursor);flush();
+ buffer+=text.slice(cursor);flush(streaming);
  return parts;
 }
 

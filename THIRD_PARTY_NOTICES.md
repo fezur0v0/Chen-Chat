@@ -189,3 +189,30 @@ simulated takeaway catalog and its controls. The app applies its own colors
 and stroke width. The full MIT license is in `assets/licenses/tabler-icons.txt`.
 
 Source: https://github.com/tabler/tabler-icons/tree/v3.35.0/icons/outline
+
+## liquid-glass (optical bezel refraction shader)
+
+`src/chat-themes/liquid-glass/engine.js` adapts the rounded-box SDF, convex
+quarter-circle bezel refraction, chromatic RGB dispersion and Fresnel specular
+rim math from `bilalgursen/liquid-glass` (MIT License).
+
+Copyright (c) Bilal Gürsen
+Source: https://github.com/bilalgursen/liquid-glass
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

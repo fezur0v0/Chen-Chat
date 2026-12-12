@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createState,normalizeState,exportData} from '../src/store.js';
-import {settleTransfer,transferStatus} from '../src/chat-content/transfers.js';
+import {settleTransfer,transferStatus,openRedPacket,redpacketStatus} from '../src/chat-content/transfers.js';
 import {splitLiveReply} from '../src/chat-content/live.js';
 import {chat} from '../src/views.js';
 function fixture(){const state=createState();state.sessions[0].messages=[{id:'source',role:'assistant',text:'<live>\nchar：[转账] 52|奶茶钱\nchar：[转账] 88|打车费\nuser：[转账] 100|我的转账\n</live>',time:1,attachments:[]}];return state;}
@@ -25,4 +25,18 @@ test('corrupt transfer states are ignored and explicit refunded cards stay non-a
  assert.equal(normalizeState(state).sessions[0].messages[0].transferStates,undefined);
  assert.equal(splitLiveReply('<live>char：[转账] 52|奶茶钱|已退还</live>')[0].status,'refused');
  const pending=chat(fixture());assert.equal((pending.match(/data-transfer-action="done"/g)||[]).length,2);
+});
+test('red packet cards parse, open once, and persist across backup export/import',()=>{
+ const state=createState();
+ state.sessions[0].messages=[{id:'rp1',role:'assistant',text:'<live>\nchar：[红包] 晚安好梦\nchar：[红包] 已经拆过|已领取\n</live>',time:1,attachments:[]}];
+ const parts=splitLiveReply(state.sessions[0].messages[0].text);
+ assert.equal(parts[0].kind,'redpacket');assert.equal(parts[0].greeting,'晚安好梦');assert.equal(parts[0].status,'pending');
+ assert.equal(parts[1].kind,'redpacket');assert.equal(parts[1].status,'done');
+ assert.equal((chat(state).match(/data-redpacket-action="open"/g)||[]).length,1);
+ const opened=openRedPacket(state,'rp1',0);
+ assert.equal(opened.greeting,'晚安好梦');
+ assert.throws(()=>openRedPacket(state,'rp1',0),/拆开/);
+ const restored=normalizeState(JSON.parse(exportData(state))),saved=restored.sessions[0].messages[0];
+ assert.equal(redpacketStatus(saved,0,splitLiveReply(saved.text)[0]),'done');
+ assert(!chat(restored).includes('data-redpacket-action='));
 });
