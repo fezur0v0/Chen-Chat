@@ -1,6 +1,7 @@
 import {selectedModels} from '../provider.js';
 import {currentUserPersona} from '../apps/me/model.js';
 import {promptOrder,LIVE_PROMPT_ID,LIVE_OUTPUT_FORMAT} from '../apps/presets/model.js';
+import {callHistoryNote} from '../chat-content/call/model.js';
 export {LIVE_OUTPUT_FORMAT};
 
 export function configuredModel(provider,session={}){
@@ -29,6 +30,8 @@ function messageContent(message,images){
  const parts=[],notes=[];
  if(message.replyTo?.text)notes.push(`【引用 ${message.replyTo.author||'对方'} 的消息】${message.replyTo.text}`);
  if(message.text?.trim())notes.push(message.text);
+ const calls=callHistoryNote(message);
+ if(calls)notes.push(calls);
  for(const a of message.attachments||[]){
   if(a.kind==='voice'){notes.push(a.voice?.transcript?`【语音转写】${a.voice.transcript}`:'【用户发送了语音，但没有文字转写；当前无法读取音频内容】');continue;}
   if(a.kind==='sticker'){notes.push(`【表情包描述】${a.note||a.name||'未提供描述'}`);continue;}

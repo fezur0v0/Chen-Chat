@@ -1,3 +1,4 @@
+@import './shares.css';
 /* Default material. Media cards also use these values under either bubble theme. */
 :root{
  --bubble-neutral:255 255 255;
@@ -17,30 +18,109 @@
  --bubble-other-rim:rgb(255 255 255 / .07);
  --bubble-shadow:inset 0 1px 0 rgb(255 255 255 / .045),0 4px 18px rgb(0 0 0 / .07);
 }
-.bubble{
+.bubble,.live-share-card{
  background:var(--bubble-other-fill);
  border:1px solid var(--bubble-other-rim);
  box-shadow:var(--bubble-shadow);
  backdrop-filter:blur(18px) saturate(110%);
  -webkit-backdrop-filter:blur(18px) saturate(110%);
 }
-.user .bubble,.conversation-live-row.is-user .bubble{
- background:var(--bubble-user-fill);
- border-color:var(--bubble-user-rim);
-}
-.live-redpacket{
- background:var(--bubble-other-fill);
- border:1px solid var(--bubble-other-rim);
- box-shadow:var(--bubble-shadow);
- backdrop-filter:blur(18px) saturate(110%);
- -webkit-backdrop-filter:blur(18px) saturate(110%);
-}
-.conversation-live-row.is-user .live-redpacket{
+.user .bubble,.conversation-live-row.is-user :is(.bubble,.live-share-card){
  background:var(--bubble-user-fill);
  border-color:var(--bubble-user-rim);
 }
 @supports not (backdrop-filter:blur(1px)){
- .bubble{background:rgb(var(--bubble-neutral));box-shadow:none}
+ .bubble,.live-share-card{background:rgb(var(--bubble-neutral));box-shadow:none}
  .user .bubble,.conversation-live-row.is-user .bubble{background:var(--bubble-user-fill)}
- .live-redpacket{background:rgb(var(--bubble-neutral));box-shadow:none}
 }
+
+.conversation-live-row .live-stack:has(>.live-share-card){width:224px}
+.live-share-card{
+ display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;
+ border-radius:17px;
+ white-space:normal;overflow-wrap:anywhere;
+}
+.live-share-mark{
+ flex:none;display:grid;place-items:center;width:40px;aspect-ratio:1;
+ border-radius:12px;background:rgb(var(--tint) / .16);color:var(--ink);
+}
+.live-share-mark svg{width:20px;height:20px}
+[data-live-part="location"]>.live-share-mark{
+ background:
+  linear-gradient(132deg,transparent 52%,rgb(255 255 255 / .38) 53% 58%,transparent 59%),
+  linear-gradient(28deg,transparent 30%,rgb(255 255 255 / .44) 31% 39%,transparent 40%),
+  rgb(var(--tint) / .2);
+}
+[data-live-part="music"]>.live-share-mark{border-radius:50%}
+[data-live-part="call"] .live-share-detail{font-variant-numeric:tabular-nums}
+.live-share-copy{min-width:0;display:grid;gap:3px}
+.live-share-copy strong{font-size:14px;line-height:1.35}
+.live-share-detail{color:var(--quiet);font-size:12px;line-height:1.45;white-space:pre-wrap}
+
+.conversation-live-row .live-stack:has(>.incoming-call){width:264px}
+.incoming-call{flex-direction:column;gap:7px;padding:18px 14px 14px;text-align:center}
+.call-person{display:grid;justify-items:center;gap:8px;min-width:0}
+.call-person strong{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.call-person .call-avatar{width:64px;height:64px;overflow:hidden}
+.incoming-call-countdown{font-size:13px;color:var(--quiet);font-variant-numeric:tabular-nums}
+.incoming-call-actions{
+ position:relative;display:flex;align-items:center;justify-content:space-between;
+ width:min(100%,calc(50% + 52px));min-height:52px;margin-top:10px;padding:4px;border-radius:30px;
+ user-select:none;-webkit-touch-callout:none;
+}
+.call-control{
+ display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;
+ border-radius:50%;color:white;touch-action:manipulation;
+}
+.call-control svg{width:21px;height:21px;pointer-events:none}
+.call-decline{background:rgb(175 59 65)}
+.call-decline svg{transform:rotate(135deg)}
+.call-accept{background:rgb(26 113 88)}
+.incoming-call-actions .call-control{
+ position:relative;translate:var(--call-slide-offset,0px) 0;touch-action:none;cursor:grab;
+}
+.incoming-call-actions[data-call-mode]{background:rgb(var(--tint) / .15)}
+.incoming-call-actions[data-call-mode] .call-control{cursor:grabbing}
+[data-call-mode=accept] .call-decline,[data-call-mode=decline] .call-accept{visibility:hidden}
+.call-slide-hint{
+ position:absolute;inset-inline:52px 4px;display:none;align-items:center;justify-content:center;gap:4px;
+ font-size:12px;color:var(--quiet);white-space:nowrap;
+ pointer-events:none;opacity:var(--call-hint-opacity,1);
+}
+[data-call-mode] .call-slide-hint{display:flex}
+.call-slide-hint>svg{width:14px;height:14px}
+[data-call-mode=accept] .call-slide-hint{inset-inline:4px 52px}
+[data-call-mode=decline] .call-slide-hint{flex-direction:row-reverse}
+[data-call-mode=decline] .call-slide-hint>svg{transform:scaleX(-1)}
+
+dialog.connected-call{
+ position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;
+ padding:0;border:0;border-radius:0;color:var(--ink);
+ background:
+  radial-gradient(ellipse at 50% 20%,rgb(var(--tint) / .22),transparent 70%),
+  var(--solid);
+}
+dialog.connected-call[open]{animation:none}
+.connected-call-art{
+ position:absolute;inset:0;overflow:hidden;pointer-events:none;
+}
+.connected-call-art img{
+ display:block;width:100%;height:100%;object-fit:cover;object-position:center top;
+}
+.connected-call-art::after{
+ content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgb(0 0 0 / .24),transparent 35% 64%,rgb(0 0 0 / .60));
+}
+.connected-call-content{
+ position:relative;
+ display:grid;grid-template-rows:1fr auto auto;justify-items:center;align-items:center;gap:18px;
+ width:min(100%,420px);min-height:100%;margin-inline:auto;
+ padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+ text-align:center;
+}
+.connected-call-art+.connected-call-content{color:white;text-shadow:0 1px 10px rgb(0 0 0 / .85),0 1px 3px rgb(0 0 0 / .85)}
+.connected-call-art+.connected-call-content .connected-call-time{color:inherit}
+.connected-call-person .call-avatar{width:108px;height:108px}
+.connected-call-person .call-person strong{font-size:23px}
+.connected-call-time{margin-top:12px;color:var(--quiet);font-variant-numeric:tabular-nums}
+.connected-call-error{grid-row:2;color:var(--warning);font-size:13px}
+.connected-call-content>.call-control{grid-row:3;width:58px;height:58px}

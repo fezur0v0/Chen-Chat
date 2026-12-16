@@ -263,7 +263,7 @@ const SURFACE_SELECTOR = [
   '.message.user > .bubble.voice-only > .voice-message',
   '.message.assistant > .bubble.voice-only > .voice-message',
   '.live-stack > .live-transfer',
-  '.live-stack > .live-redpacket',
+  '.composer-wrap > .composer',
 ].join(',');
 
 // Official bilalgursen/liquid-glass spring presets (omega, zeta).
@@ -460,10 +460,11 @@ class LiquidGlassEngine {
     if (this.scroller !== messages) {
       this.detachChat();
       this.scroller = messages;
+      this.chatEl = chatView;
       messages?.addEventListener('scroll', this._onScroll, { passive: true });
-      messages?.addEventListener('pointerdown', this._onPointerDown, { passive: true });
-      messages?.addEventListener('pointermove', this._onPointerMove, { passive: true });
-      messages?.addEventListener('pointerleave', this._onPointerLeave, { passive: true });
+      chatView.addEventListener('pointerdown', this._onPointerDown, { passive: true });
+      chatView.addEventListener('pointermove', this._onPointerMove, { passive: true });
+      chatView.addEventListener('pointerleave', this._onPointerLeave, { passive: true });
       window.addEventListener('pointerup', this._onPointerUp, { passive: true });
       window.addEventListener('pointercancel', this._onPointerUp, { passive: true });
       window.addEventListener('resize', this._onResize, { passive: true });
@@ -476,10 +477,10 @@ class LiquidGlassEngine {
           let changed = false;
           for (const e of entries) {
             if (e.isIntersecting) { this.visible.add(e.target); changed = true; }
-            else this.visible.delete(e.target);
+            else if (!this.surfaces.get(e.target)?.pinned) this.visible.delete(e.target);
           }
           if (changed) this.requestDraw(true);
-        }, { root: messages, rootMargin: '140px 0px' });
+        }, { root: chatView, rootMargin: '140px 0px' });
       }
       if (typeof ResizeObserver !== 'undefined') {
         this.ro = new ResizeObserver(() => this.requestDraw(true));
@@ -508,7 +509,8 @@ class LiquidGlassEngine {
     }
     for (const el of found) {
       if (this.surfaces.has(el)) continue;
-      const clipped = el.matches('.live-transfer,.live-redpacket');
+      const clipped = el.matches('.live-transfer');
+      const isComposer = el.matches('.composer');
       const canvas = document.createElement('canvas');
       canvas.className = 'lg-lens-canvas' + (clipped ? ' is-flush' : '');
       canvas.setAttribute('aria-hidden', 'true');
@@ -518,6 +520,8 @@ class LiquidGlassEngine {
         canvas,
         ctx: canvas.getContext('2d'),
         clipped,
+        pinned: isComposer,
+        noSwell: isComposer,
         pad: clipped ? 0 : 26,
         ready: false,
         lastSig: '',
@@ -539,7 +543,7 @@ class LiquidGlassEngine {
       };
       this.surfaces.set(el, entry);
       this.visible.add(el);
-      if (this.io) this.io.observe(el);
+      if (!isComposer && this.io) this.io.observe(el);
       this.ro?.observe(el);
     }
 
@@ -550,9 +554,9 @@ class LiquidGlassEngine {
   detachChat() {
     if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
     this.scroller?.removeEventListener('scroll', this._onScroll);
-    this.scroller?.removeEventListener('pointerdown', this._onPointerDown);
-    this.scroller?.removeEventListener('pointermove', this._onPointerMove);
-    this.scroller?.removeEventListener('pointerleave', this._onPointerLeave);
+    this.chatEl?.removeEventListener('pointerdown', this._onPointerDown);
+    this.chatEl?.removeEventListener('pointermove', this._onPointerMove);
+    this.chatEl?.removeEventListener('pointerleave', this._onPointerLeave);
     window.removeEventListener('pointerup', this._onPointerUp);
     window.removeEventListener('pointercancel', this._onPointerUp);
     window.removeEventListener('resize', this._onResize);
@@ -560,6 +564,7 @@ class LiquidGlassEngine {
     this.io?.disconnect(); this.io = null;
     this.ro?.disconnect(); this.ro = null;
     this.scroller = null;
+    this.chatEl = null;
     this.pressed = null;
     this.hovered = null;
     this.markFallback();
@@ -589,6 +594,11 @@ class LiquidGlassEngine {
     const el = e.target?.closest?.(SURFACE_SELECTOR);
     if (!el || !this.surfaces.has(el)) return;
     const entry = this.surfaces.get(el);
+    if (entry.noSwell) {
+      this.updatePointerLight(e);
+      this.requestDraw();
+      return;
+    }
     const rect = el.getBoundingClientRect();
     entry.downClientX = e.clientX;
     entry.downClientY = e.clientY;
@@ -607,7 +617,8 @@ class LiquidGlassEngine {
   handlePointerMove(e) {
     this.updatePointerLight(e);
     const overEl = e.target?.closest?.(SURFACE_SELECTOR);
-    const overEntry = overEl && this.surfaces.has(overEl) ? this.surfaces.get(overEl) : null;
+    const rawEntry = overEl && this.surfaces.has(overEl) ? this.surfaces.get(overEl) : null;
+    const overEntry = rawEntry && !rawEntry.noSwell ? rawEntry : null;
     if (overEntry !== this.hovered) {
       if (this.hovered && this.hovered !== this.pressed) this.hovered.hoverTarget = 0;
       this.hovered = overEntry;
@@ -786,8 +797,8 @@ class LiquidGlassEngine {
       const entry = this.surfaces.get(el);
       if (!entry || !el.isConnected) continue;
 
-      if (reduced) {
-        entry.glow = entry.glowTarget;
+      if (reduced || entry.noSwell) {
+        entry.glow = entry.noSwell ? 0 : entry.glowTarget;
         entry.press.x = entry.press.v = 0;
         entry.hoverX.x = entry.hoverX.v = 0;
         entry.hoverY.x = entry.hoverY.v = 0;

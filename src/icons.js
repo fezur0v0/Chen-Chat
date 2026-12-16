@@ -23,6 +23,9 @@ Object.assign(icons, {
  camera:[['path',{d:'M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z'}],['circle',{cx:'12',cy:'13',r:'4'}]],
  sidebar:[['rect',{x:'3',y:'4',width:'18',height:'16',rx:'3'}],['path',{d:'M9 4v16'}]],
  pin:[['path',{d:'m16 3 5 5-4 1-3 5 1 3-2 2-3-5-5-3 2-2 3 1 5-3ZM3 21l6-6'}]],
+ 'map-pin':[['path',{d:'M20 10c0 4.99-5.54 10.19-7.4 11.79a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0'}],['circle',{cx:'12',cy:'10',r:'3'}]],
+ 'link-2':[['path',{d:'M9 17H7a5 5 0 0 1 0-10h2m6 0h2a5 5 0 0 1 0 10h-2m-7-5h8'}]],
+ phone:[['path',{d:'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z'}]],
  search:[['circle',{cx:'10.5',cy:'10.5',r:'7.5'}],['path',{d:'m16 16 5 5'}]],
  sort:[['path',{d:'M4 6h16M4 12h10M4 18h5'}]],
  send:[['path',{d:'M22 2 9 15M22 2l-7 20-6-7-7-6Z'}]],
@@ -42,6 +45,19 @@ Object.assign(icons,{'undo-2':[['path',{d:'M9 14 4 9l5-5'}],['path',{d:'M4 9h10.
 Object.assign(icons,{list:[['path',{d:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'}]],quote:[['path',{d:'M3 21c3 0 7-1 7-9V5H3v7h7M14 21c3 0 7-1 7-9V5h-7v7h7'}]],separator:[['path',{d:'M3 12h18'}]]});
 Object.assign(icons,{"note-case-sensitive": [["path", {"d": "m3 15 4-8 4 8"}], ["path", {"d": "M4 13h6"}], ["circle", {"cx": "18", "cy": "12", "r": "3"}], ["path", {"d": "M21 9v6"}]], "note-list": [["path", {"d": "M3 12h.01"}], ["path", {"d": "M3 18h.01"}], ["path", {"d": "M3 6h.01"}], ["path", {"d": "M8 12h13"}], ["path", {"d": "M8 18h13"}], ["path", {"d": "M8 6h13"}]], "note-quote": [["path", {"d": "M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"}], ["path", {"d": "M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"}]], "note-sparkles": [["path", {"d": "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"}], ["path", {"d": "M20 3v4"}], ["path", {"d": "M22 5h-4"}], ["path", {"d": "M4 17v2"}], ["path", {"d": "M5 18H3"}]], "note-image": [["rect", {"width": "18", "height": "18", "x": "3", "y": "3", "rx": "2", "ry": "2"}], ["circle", {"cx": "9", "cy": "9", "r": "2"}], ["path", {"d": "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"}]], "note-bold": [["path", {"d": "M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"}]], "note-italic": [["line", {"x1": "19", "x2": "10", "y1": "4", "y2": "4"}], ["line", {"x1": "14", "x2": "5", "y1": "20", "y2": "20"}], ["line", {"x1": "15", "x2": "9", "y1": "4", "y2": "20"}]], "note-underline": [["path", {"d": "M6 4v6a6 6 0 0 0 12 0V4"}], ["line", {"x1": "4", "x2": "20", "y1": "20", "y2": "20"}]], "note-strikethrough": [["path", {"d": "M16 4H9a3 3 0 0 0-2.83 4"}], ["path", {"d": "M14 12a4 4 0 0 1 0 8H6"}], ["line", {"x1": "4", "x2": "20", "y1": "12", "y2": "12"}]], "note-highlighter": [["path", {"d": "m9 11-6 6v3h9l3-3"}], ["path", {"d": "m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"}]]});
 icons.wardrobe = [['path', { d: 'M10 6a2 2 0 1 1 3.5 1.3c-.8.9-1.5 1.2-1.5 2.7l9 6a1 1 0 0 1-.6 1.8H3.6A1 1 0 0 1 3 16l9-6' }]];
+// Tabler Icons v3.35.0 (message-circle-heart), MIT; see THIRD_PARTY_NOTICES.md.
+icons['reply-heart'] = [
+ ['path', { d: 'M10.59 19.88a9.763 9.763 0 0 1 -2.89 -.88l-4.7 1l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c1.565 1.335 2.479 3.065 2.71 4.861' }],
+ ['path', { d: 'M18 22l3.35 -3.284a2.143 2.143 0 0 0 .005 -3.071a2.242 2.242 0 0 0 -3.129 -.006l-.224 .22l-.223 -.22a2.242 2.242 0 0 0 -3.128 -.006a2.143 2.143 0 0 0 -.006 3.071l3.355 3.296z' }],
+];
+// Heroicons v1 (chevron-double-left), MIT. See THIRD_PARTY_NOTICES.md.
+icons['chevron-double-left'] = [
+ ['path', { d: 'M11 19L4 12L11 5M19 19L12 12L19 5', 'stroke-width': '2' }],
+];
+icons.gift = [
+ ['rect',{x:3,y:7,width:18,height:4,rx:1}],
+ ['path',{d:'M5 11v9h14v-9M12 7v13M12 7H8.5a2.25 2.25 0 1 1 2.06-3.15L12 7Zm0 0h3.5a2.25 2.25 0 1 0-2.06-3.15L12 7Z'}],
+];
 export function icon(name) {
  const nodes = icons[name] || icons.chat;
  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+nodes.map(([tag,attrs])=>'<'+tag+' '+Object.entries(attrs).filter(([k])=>k!=='key').map(([k,v])=>k+'="'+v+'"').join(' ')+'/>').join('')+'</svg>';

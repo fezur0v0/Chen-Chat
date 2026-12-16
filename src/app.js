@@ -22,7 +22,10 @@ import {createMeApp} from './apps/me/controller.js';
 import {syncGlobalToActiveCharacter} from './apps/archives/model.js';
 import {createChatMedia} from './chat-content/controller.js';
 import {makeReply} from './chat-content/model.js';
-import {settleTransfer,openRedPacket} from './chat-content/transfers.js';
+import {settleTransfer} from './chat-content/transfers.js';
+import {bindGifts} from './chat-content/gift/controller.js';
+import {bindRedPackets} from './chat-content/red-packet.js';
+import {bindCalls} from './chat-content/call/controller.js';
 import {expressionCategories,saveKaomoji} from './expressions/model.js';
 import {categoryField} from './expressions/view.js';
 import {createStickerLibrary} from './expressions/controller.js';
@@ -67,6 +70,9 @@ const musicApp=createMusicApp({app,getState:()=>state,setState:value=>{state=val
 const promptLibraries=createPromptLibraries({app,getState:()=>state,setState:value=>{state=value;},persist,notify});
 const stickerLibrary=createStickerLibrary({app,getState:()=>state,setState:value=>{state=value;},getUI:()=>chatUI,persist,notify,compressImage});
 const reader=createReader(notify);
+const calls=bindCalls({app,getState:()=>state,persist,render,beforeConnect:()=>reader.stop()});
+bindRedPackets({app,getState:()=>state,persist,render});
+bindGifts({app,getState:()=>state,persist,render});
 let readerScope='',personaBack='chat',settingsSection='',settingsSearch='',settingsScroll=0;
 function readVoice(button,words){
  const bubble=button.closest('[data-message-id]');
@@ -184,9 +190,12 @@ function render(){
  for(const id of opened){const d=document.getElementById(id);if(d)d.open=true;}
  const search=app.querySelector('#settings-search');
  if(search){search.value=settingsSearch;paintSettingsSearch(search);}
- const messages=document.querySelector('#messages');if(messages)messages.scrollTop=messages.scrollHeight;
- const input=app.querySelector('[name=message]');if(input){input.value=composeDraft;input.setSelectionRange(selection.start,selection.end);syncComposerAction(input);}resizeComposer();updateViewport();syncTray();chatMedia.sync();ledgerApp.sync();forumApp.sync();diaryApp.sync();takeawayApp.sync();shoppingApp.sync();phoneApp.sync();
+ const input=app.querySelector('[name=message]');if(input){input.value=composeDraft;input.setSelectionRange(selection.start,selection.end);syncComposerAction(input);}
+ updateViewport();resizeComposer();
+ const messages=app.querySelector('#messages');if(messages)messages.scrollTop=messages.scrollHeight;
+ syncTray();chatMedia.sync();ledgerApp.sync();forumApp.sync();diaryApp.sync();takeawayApp.sync();shoppingApp.sync();phoneApp.sync();
  if(arrival)settleChatArrival(messages,arrival);
+ calls.sync();
  syncBubbleTheme(app);
 }
 // Keep the wallpaper, dock and scroll container mounted during desktop updates.
@@ -323,12 +332,6 @@ app.addEventListener('click',event=>{
  try{settleTransfer(state,target.dataset.transferMessage,Number(target.dataset.transferIndex),target.dataset.transferAction);if(!persist()){state=snapshot;return;}render();}
  catch(error){state=snapshot;notify(error.message);}
 });
-app.addEventListener('click',event=>{
- const target=event.target.closest('[data-redpacket-action]');if(!target)return;
- const snapshot=structuredClone(state);
- try{openRedPacket(state,target.dataset.redpacketMessage,Number(target.dataset.redpacketIndex));if(!persist()){state=snapshot;return;}render();notify('已拆开红包。');}
- catch(error){state=snapshot;notify(error.message);}
-});
 sidebarDialog.addEventListener('click',e=>{if(e.target===sidebarDialog){const r=sidebarDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)sidebarDialog.close();}else handleAction(e);});
 app.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target,data=Object.fromEntries(new FormData(form));
@@ -430,15 +433,23 @@ function syncComposerAction(input){
  submit.disabled=(!hasDraft&&!canReply)||Boolean(chatUI.voiceBusy||chatUI.voiceRecording||chatUI.generation?.busy||chatUI.generation?.hasUnsaved);
 }
 function resizeComposer(){
- const input=app.querySelector('[name=message]');
+ const chatView=app.querySelector('.chat-view');
+ if(!chatView)return;
+ const messages=chatView.querySelector('#messages');
+ const atBottom=messages.scrollHeight-messages.clientHeight-messages.scrollTop<=2;
+ const input=chatView.querySelector('[name=message]');
  if(input){
   input.style.height='auto';const style=getComputedStyle(input),max=parseFloat(style.lineHeight)*6+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom);
   input.style.height=`${Math.min(input.scrollHeight,max)}px`;input.style.overflowY=input.scrollHeight>max?'auto':'hidden';
  }
- const footer=app.querySelector('.composer-wrap');if(footer)app.querySelector('.chat-view').style.setProperty('--composer-height',`${footer.getBoundingClientRect().height}px`);
+ const header=chatView.querySelector('.chat-header'),footer=chatView.querySelector('.composer-wrap');
+ chatView.style.setProperty('--chat-header-height',`${header.getBoundingClientRect().height}px`);
+ chatView.style.setProperty('--composer-height',`${footer.getBoundingClientRect().height}px`);
+ if(atBottom)messages.scrollTop=messages.scrollHeight;
 }
 function updateViewport(){const shell=app.querySelector('.immersive');if(!shell)return;const vv=window.visualViewport;shell.style.height=`${vv?vv.height:window.innerHeight}px`;shell.style.top=`${vv?vv.offsetTop:0}px`;}
-window.visualViewport?.addEventListener('resize',updateViewport);window.visualViewport?.addEventListener('scroll',updateViewport);window.addEventListener('resize',()=>{updateViewport();resizeComposer();});
+function resizeViewport(){updateViewport();resizeComposer();}
+window.visualViewport?.addEventListener('resize',resizeViewport);window.visualViewport?.addEventListener('scroll',updateViewport);window.addEventListener('resize',resizeViewport);
 app.addEventListener('focusout',e=>{if(e.target.name==='message')rememberSelection();});
 app.addEventListener('keyup',e=>{if(e.target.name==='message')rememberSelection();});
 app.addEventListener('click',e=>{if(e.target.name==='message')rememberSelection();});
@@ -466,7 +477,7 @@ function cancelPress(){if(press)clearTimeout(press.timer);press=null;}
 app.addEventListener('pointerdown',e=>{const bubble=e.target.closest('[data-message-id]');const voice=e.target.closest('[data-live-voice],[data-voice-key]');if(!bubble||e.button!==0||e.target.closest('input,textarea,select,a')||(!voice&&e.target.closest('button')))return;cancelPress();const id=bubble.dataset.messageId,x=e.clientX,y=e.clientY;press={x,y,timer:setTimeout(()=>{press=null;if(voice)suppressedVoice={node:voice,until:performance.now()+1200};openMessageMenu(id,{x,y},voice);},500)};});
 app.addEventListener('pointermove',e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)cancelPress();});
 for(const event of ['pointerup','pointercancel','scroll'])app.addEventListener(event,cancelPress,true);
-app.addEventListener('contextmenu',e=>{const bubble=e.target.closest('[data-message-id]');if(!bubble)return;e.preventDefault();cancelPress();openMessageMenu(bubble.dataset.messageId,{x:e.clientX,y:e.clientY},e.target.closest('[data-live-voice],[data-voice-key]'));});
+app.addEventListener('contextmenu',e=>{const bubble=e.target.closest('[data-message-id]');if(!bubble)return;e.preventDefault();cancelPress();if(e.target.closest('[data-call-action]'))return;openMessageMenu(bubble.dataset.messageId,{x:e.clientX,y:e.clientY},e.target.closest('[data-live-voice],[data-voice-key]'));});
 app.addEventListener('keydown',e=>{const bubble=e.target.closest('[data-message-id]');if(bubble&&(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')){e.preventDefault();const r=bubble.getBoundingClientRect();openMessageMenu(bubble.dataset.messageId,{x:r.left,y:r.bottom},e.target.closest('[data-live-voice],[data-voice-key]'));}});
 // Swallow the release click after a voice long-press, before playback handlers run.
 app.addEventListener('click',e=>{if(suppressedVoice&&performance.now()<suppressedVoice.until&&suppressedVoice.node.contains(e.target)){suppressedVoice=null;e.preventDefault();e.stopImmediatePropagation();}},true);

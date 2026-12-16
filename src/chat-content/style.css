@@ -1,4 +1,7 @@
+@import './gift/style.css';
 @import '../chat-themes/frosted/style.css';
+@import './red-packet.css';
+@import '../chat-themes/frosted/red-packet.css';
 
 /* Quiet message details: fine type, generous breathing room and neutral glass. */
 .message{gap:0;margin:22px 0}
@@ -181,7 +184,7 @@
 .voice-relink{min-height:44px;font-size:12px;padding:9px 0;color:var(--ink)}
 .voice-import-state{font-size:12px;color:var(--muted);padding:5px 3px 10px}
 .voice-message.is-loading .voice-play{animation:thought-breathe 1.2s ease-in-out infinite}
-.chat-tray .attachment-options{grid-template-columns:repeat(3,minmax(0,1fr));margin-inline:0;gap:8px}
+.chat-tray .attachment-options{grid-template-columns:repeat(4,minmax(0,1fr));margin-inline:0;gap:8px}
 .chat-tray .attachment-options button{min-height:84px;padding:12px 4px;font-size:12px}
 @media(max-height:550px){.chat-view>.reasoning-tray.bottom-sheet{max-height:var(--drawer-safe-height)}.reasoning-tray .reasoning-content{padding-block:12px}}
 @media(prefers-reduced-motion:reduce){.reasoning-dots,.voice-message.is-loading .voice-play,.voice-play::before{animation:none}.message.is-reference-target .bubble,.voice-play::before{transition:none}}
@@ -195,17 +198,31 @@
 .bubble:not(.voice-only)>.voice-message{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:6px 0}
 
 /* A single quiet row: attachment, text, voice, expressions, send. */
-.composer{padding:4px 6px;border-radius:28px}
-.compose-row{display:flex;align-items:flex-end;min-width:0;gap:2px}
-.compose-row>button,.composer-actions>button{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:var(--ink);touch-action:manipulation}
-.composer .compose-row textarea{flex:1;min-width:0;width:0;min-height:44px;max-height:164px;padding:10px 3px;border:0;background:none;line-height:24px;font-size:16px;border-radius:8px;outline-offset:-2px}
+.composer{padding:5px 7px;border-radius:28px}
+.compose-row{display:flex;align-items:flex-end;min-width:0;gap:4px}
+.compose-row>button,.composer-actions>button{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:var(--ink);touch-action:manipulation;transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,opacity .18s ease}
+.composer .compose-row textarea{flex:1;min-width:0;width:0;min-height:40px;max-height:164px;padding:8px 6px;border:0;background:none;line-height:24px;font-size:15.5px;border-radius:8px;outline-offset:-2px}
 .compose-row textarea::placeholder{color:var(--muted);opacity:.85}
-.composer-actions{display:flex;align-items:center;flex-shrink:0;gap:0}
-.compose-row button>svg,.composer-actions .send svg{width:21px;height:21px}
+.composer-actions{display:flex;align-items:center;flex-shrink:0;gap:4px}
+.compose-row button>svg,.composer-actions .send svg{width:19px;height:19px}
 .composer-actions .send>span{display:grid;place-items:center}
-.composer-actions .send[data-mode=reply]{background:rgb(var(--tint) / .16)}
+.composer-actions .send .send-plane svg{width:17px;height:17px;transform:translate(-1px,1px)}
+.composer-actions .send .send-reply svg,.voice-compose-row .voice-reply svg{width:18px;height:18px}
 .composer-actions .send[data-mode=send] .send-reply,
 .composer-actions .send[data-mode=reply] .send-plane{display:none}
+.composer-actions .send,
+.voice-compose-row .voice-reply{
+ background:rgb(var(--glass-tint) / .52);
+ border:1px solid var(--hairline);
+ color:var(--ink);
+ box-shadow:inset 0 1px 0 rgb(255 255 255 / .45);
+}
+:root[data-theme=dark] .composer-actions .send,
+:root[data-theme=dark] .voice-compose-row .voice-reply{
+ background:rgb(255 255 255 / .12);
+ border-color:rgb(255 255 255 / .14);
+ box-shadow:inset 0 1px 0 rgb(255 255 255 / .14);
+}
 .compose-row .generation-stop{position:relative}
 .generation-stop-ripple{
  position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;
@@ -302,40 +319,9 @@
 .transfer-done{color:var(--quiet)}
 .transfer-foot button{border-radius:0;cursor:pointer;min-width:0}
 .transfer-foot button:hover{background:rgb(var(--tint) / .1)}
-/* ===== 红包卡片 ===== */
-.live-redpacket{
- --redpacket-width:214px;
- width:min(var(--redpacket-width),100%);
- overflow:hidden;
- border-radius:20px;
-}
-.conversation-live-row .live-stack:has(>.live-redpacket){width:214px}
-.redpacket-body{display:flex;align-items:center;gap:12px;padding:14px 16px}
-.redpacket-seal{
- display:grid;
- place-items:center;
- flex-shrink:0;
- width:40px;
- height:40px;
- border-radius:50%;
- border:1px solid var(--hairline);
- background:rgb(var(--tint) / .18);
- color:var(--muted);
- font-size:16px;
- font-weight:550;
-}
-.live-redpacket.is-done .redpacket-seal{background:rgb(var(--tint) / .1);opacity:.7}
-.redpacket-copy{min-width:0}
-.redpacket-title{font-size:14px;font-weight:550;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
-.redpacket-sub{margin-top:3px;font-size:11px;line-height:1.4;color:var(--quiet)}
-.redpacket-foot{display:flex;min-height:42px;border-top:1px solid var(--hairline);font-size:13px}
-.redpacket-open,.redpacket-done{flex:1;display:grid;place-items:center;padding:8px;text-align:center;font-weight:500}
-.redpacket-open{color:color-mix(in srgb,var(--accent) 58%,var(--ink));cursor:pointer;border-radius:0}
-.redpacket-open:hover{background:rgb(var(--tint) / .1)}
-.redpacket-done{color:var(--quiet)}
 .voice-import-state{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .compose-row .voice-hold{flex:1;min-width:0;width:auto;border-radius:22px;background:rgb(var(--tint) / .12);font-size:14px;font-weight:550;touch-action:none;user-select:none;-webkit-touch-callout:none}
-.voice-compose-row .voice-reply{background:rgb(var(--tint) / .16)}
+.voice-compose-row .voice-reply{flex:0 0 40px;width:40px;height:40px}
 .voice-capture[hidden]{display:none}
 .voice-capture{position:absolute;inset:0;z-index:19;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:clamp(20px,8vh,64px);padding:16px 20px calc(var(--composer-height,64px) + 14px);background:rgb(15 19 28 / .5);touch-action:none;user-select:none}
 .voice-capture-status{display:grid;justify-items:center;gap:8px;min-width:146px;padding:16px 20px;border:1px solid rgb(255 255 255 / .36);border-radius:20px;background:color-mix(in srgb,var(--accent) 20%,var(--solid));color:var(--ink);box-shadow:0 10px 28px rgb(0 0 0 / .14);font-size:13px;text-align:center}
@@ -372,7 +358,6 @@
   box-shadow:0 2px 6px color-mix(in srgb,var(--warning) 40%,transparent);
 }
 .block-hint{margin:0;padding:0 2px;font-size:12px;line-height:1.45;color:var(--quiet);text-align:right}
-.live-read{margin:0;padding:0 4px;font-size:12px;line-height:1.4;color:var(--quiet)}
 /* Only the menu surface frosts the content beneath it; the room stays clear. */
 .message-dialog{
  background:linear-gradient(135deg,rgb(255 255 255 / .2),transparent 58%),rgb(var(--glass-tint) / .4);
@@ -384,3 +369,15 @@
 .message-dialog::backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 :root[data-theme=dark] .message-dialog{background:linear-gradient(135deg,rgb(255 255 255 / .08),transparent 58%),rgb(var(--glass-tint) / .62);border-color:rgb(255 255 255 / .24)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.message-dialog{background:var(--solid)}}
+/* Scroll behind the transparent chat bars. End padding keeps the first and last messages clear. */
+.chat-view>.messages{
+ position:absolute;inset:0;z-index:0;
+ padding-block:calc(var(--chat-header-height,64px) + 18px) calc(var(--composer-height,72px) + 18px);
+ scroll-padding-block:var(--chat-header-height,64px) var(--composer-height,72px);
+}
+.chat-view>:is(.chat-header,.composer-wrap){
+ background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+ pointer-events:none;
+}
+.chat-header>button,.chat-header-actions>button,.composer-wrap>.composer{pointer-events:auto}
+.chat-view>.composer-wrap{position:relative;z-index:8;margin-block-start:auto}

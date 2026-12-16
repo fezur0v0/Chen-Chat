@@ -1,0 +1,99 @@
+/* Fine grain and soft translucency on the coral packet. */
+:root{
+ --packet-cream:#fff0df;
+ --packet-ink:#542621;
+ --packet-muted:#6b332b;
+ --packet-rim:rgb(255 232 212 / .72);
+ --packet-grain:url('../../../assets/frost-grain.svg');
+ --packet-filter:blur(14px) saturate(110%);
+ --packet-card:rgb(249 160 76 / .98);
+ --packet-card-claimed:rgb(244 171 103 / .97);
+ --packet-card-shadow:0 2px 7px rgb(71 29 20 / .08);
+ --packet-dialog:var(--packet-grain),rgb(234 112 91 / .97);
+ --packet-dialog-shadow:inset 0 1px 0 rgb(255 246 236 / .45),0 20px 52px rgb(52 32 36 / .27);
+ --packet-fold:var(--packet-grain),#e56650;
+ --packet-button:#ebcf9c;
+ --packet-button-shadow:0 1.5px 2px rgb(91 38 20 / .48);
+ --packet-receipt:var(--packet-grain),var(--packet-cream);
+ --packet-mark-rim:rgb(255 232 212 / .77);
+ --packet-mark:#ce5149;
+ --packet-mark-shadow:0 2px 4px rgb(76 31 22 / .16);
+ --packet-mark-fold:#e76055;
+ --packet-mark-fold-rim:rgb(255 232 212 / .7);
+ --packet-mark-seal:#ffcf67;
+ --packet-seal-shadow:0 1px 3px rgb(76 31 22 / .3);
+ --packet-foot-rim:rgb(255 220 180 / .35);
+ --packet-foot:rgb(255 220 180 / .11);
+ --packet-scrim:rgb(21 32 47 / .32);
+ --packet-avatar-ink:#813b35;
+ --packet-avatar-shadow:0 2px 7px rgb(78 31 23 / .16);
+ --packet-button-rim:#ffe3b9;
+ --packet-button-ink:#514538;
+ --packet-receipt-ink:#793b32;
+ --packet-receipt-rim:#ffe8c8;
+ --packet-receipt-shadow:0 4px 14px rgb(65 26 18 / .19);
+}
+
+:root[data-bubble-theme=frosted] .live-redpacket{
+ border:0;border-radius:9px;color:#fff;--packet-muted:#fff9ee;
+}
+:root[data-bubble-theme=frosted] .redpacket-title{text-shadow:0 1px 2px #86421538}
+:root[data-bubble-theme=frosted] .redpacket-mark::after{
+ width:12px;height:12px;top:13px;
+}
+:root[data-bubble-theme=frosted] .redpacket-body{min-height:72px}
+:root[data-bubble-theme=frosted] .redpacket-foot{display:none}
+:root[data-bubble-theme=frosted] .redpacket-mark{
+ border:0;border-radius:3px;box-shadow:0 2px 4px rgb(76 31 22 / .12);
+}
+:root[data-bubble-theme=frosted] .redpacket-mark::before{border-bottom:0}
+
+:root[data-bubble-theme=frosted] .redpacket-dialog{
+ inset-block-start:env(safe-area-inset-top);
+ inset-block-end:calc(64px + env(safe-area-inset-bottom));
+ height:min(432px,calc(100dvh - 86px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+}
+:root[data-bubble-theme=frosted] .redpacket-panel{border-radius:10px;border:0}
+:root[data-bubble-theme=frosted] .redpacket-sender{color:#ffedc1;inset-block-start:23%;gap:12px}
+:root[data-bubble-theme=frosted] .redpacket-identity{display:flex;align-items:center;gap:9px}
+:root[data-bubble-theme=frosted] .redpacket-identity .redpacket-avatar{
+ flex:none;width:32px;height:32px;border-radius:8px;
+}
+:root[data-bubble-theme=frosted] .redpacket-name{color:inherit;font-size:14px}
+:root[data-bubble-theme=frosted] .redpacket-name-suffix{display:inline}
+:root[data-bubble-theme=frosted] .redpacket-fold{
+ inset:80% 0 0;border:0;border-radius:0;overflow:visible;
+}
+:root[data-bubble-theme=frosted] .redpacket-fold::before{
+ content:"";position:absolute;inset:-40% -4% 98%;background:var(--packet-fold);
+ mask:radial-gradient(ellipse 51% 99% at 50% 0,transparent 98%,black 100%);
+}
+:root[data-bubble-theme=frosted] .redpacket-open{
+ top:79%;border:0;display:grid;place-items:center;
+ width:min(90px,24vw,19dvh);height:auto;aspect-ratio:1;
+ font:500 min(34px,9vw,7dvh)/1 "Noto Serif SC","Songti SC",SimSun,serif;
+}
+:root[data-bubble-theme=frosted] .redpacket-close{
+ top:auto;bottom:-60px;right:50%;translate:50% 0;
+ background:transparent;color:#e1b762;border:0;
+}
+:root[data-bubble-theme=frosted] .redpacket-close::before{
+ content:"";position:absolute;inset:4px;border:2px solid currentColor;border-radius:50%;
+}
+:root[data-bubble-theme=frosted] .redpacket-close svg{width:23px;height:23px;stroke-width:2}
+:root[data-bubble-theme=frosted] .redpacket-dialog::backdrop{background:rgb(255 252 247 / .68)}
+
+/* 领取后，内页下沿藏在弧形袋口后面。 */
+:root[data-bubble-theme=frosted] .redpacket-receipt{
+ inset:14% 10% 5%;border-radius:18px 18px 0 0;align-content:start;padding-top:min(42px,6dvh);
+}
+:root[data-bubble-theme=frosted] [data-packet-state=done] .redpacket-fold{
+ inset:66% 0 0;
+ mask:radial-gradient(ellipse 51% 54% at 50% 0,transparent 99%,black 100%);
+}
+:root[data-bubble-theme=frosted] [data-packet-state=done] .redpacket-fold::before{
+ content:none;
+}
+@media(max-height:410px){
+ :root[data-bubble-theme=frosted] .redpacket-sender{inset-block-start:16%;gap:6px}
+}

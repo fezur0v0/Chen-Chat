@@ -8,6 +8,7 @@ import {normalizeReply,normalizeVoice} from './chat-content/model.js';
 import {normalizeExpressions,stickerSource} from './expressions/model.js';
 import { emptyMusic, normalizeMusic } from './apps/music/model.js';
 import {normalizeTransferFields} from './chat-content/transfers.js';
+import {normalizeCallFields} from './chat-content/call/model.js';
 import { normalizeDiaryEntries, normalizeDiaryMoods, diaryMoods, acceptedHomeMood } from './apps/diary/model.js';
 import {emptyDiaryCover,normalizeDiaryCover} from './apps/diary/cover/model.js';
 import { normalizeWorldbooks } from './apps/worldbook/model.js';
@@ -48,7 +49,7 @@ export function normalizeState(s) {
    ids.add(x.id);
    return { id:x.id, title:text(x.title,'新的对话',80), created:Number.isFinite(x.created)?x.created:Date.now(), pinned:x.pinned===true,branchedFrom:text(x.branchedFrom,'',100),model:text(x.model,'',200),...(text(x.presetId,'',100)?{presetId:text(x.presetId,'',100)}:{}), messages:x.messages.map(m=>{
      if (typeof m?.text !== 'string') throw new Error('消息数据损坏');
-     return { id:text(m.id,crypto.randomUUID(),100), role:m.role==='assistant'?'assistant':'user', text:text(m.text,'',m.role==='assistant'?60000:12000), time:Number.isFinite(m.time)?m.time:Date.now(),status:'local',storyLink:normalizeStoryLink(m.storyLink),reasoningSummary:text(m.reasoningSummary,'',30000),reasoningText:m.role==='assistant'?text(m.reasoningText,'',30000):'',reasoningStatus:m.role==='assistant'&&m.reasoningStatus==='thinking'?'thinking':'',reasoningDurationMs:Number.isFinite(m.reasoningDurationMs)&&m.reasoningDurationMs>=0?Math.min(3600000,m.reasoningDurationMs):null,replyTo:normalizeReply(m.replyTo),model:text(m.model,'',200),attachments:normalizeAttachments(m.attachments),...normalizeTransferFields(m) };
+     return { id:text(m.id,crypto.randomUUID(),100), role:m.role==='assistant'?'assistant':'user', text:text(m.text,'',m.role==='assistant'?60000:12000), time:Number.isFinite(m.time)?m.time:Date.now(),status:'local',storyLink:normalizeStoryLink(m.storyLink),reasoningSummary:text(m.reasoningSummary,'',30000),reasoningText:m.role==='assistant'?text(m.reasoningText,'',30000):'',reasoningStatus:m.role==='assistant'&&m.reasoningStatus==='thinking'?'thinking':'',reasoningDurationMs:Number.isFinite(m.reasoningDurationMs)&&m.reasoningDurationMs>=0?Math.min(3600000,m.reasoningDurationMs):null,replyTo:normalizeReply(m.replyTo),model:text(m.model,'',200),attachments:normalizeAttachments(m.attachments),...normalizeTransferFields(m),...normalizeCallFields(m) };
    }) };
  });
  const defaults = extras(), a = s.appearance || {}, h = s.home || {};

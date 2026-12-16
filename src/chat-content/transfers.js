@@ -1,5 +1,13 @@
 import {splitLiveReply} from './live.js';
-const signature=part=>part.kind==='redpacket'?JSON.stringify(['redpacket',part.role,part.greeting]):JSON.stringify([part.role,part.amount,part.note]);
+function signature(part){
+ if(part.kind==='gift')return JSON.stringify(['gift',part.role,part.title,part.note]);
+ if(part.kind==='redpacket'){
+  const fields=['redpacket',part.role,part.greeting];
+  if(part.amount)fields.push(part.amount);
+  return JSON.stringify(fields);
+ }
+ return JSON.stringify([part.role,part.amount,part.note]);
+}
 export function transferStatus(message,index,part){
  return message?.transferStates?.find(item=>item.index===index&&item.signature===signature(part))?.status||part.status;
 }
@@ -27,10 +35,29 @@ export function settleTransfer(state,id,index,status,now=Date.now()){
  const receipt={id:crypto.randomUUID(),role:'user',text:`${status==='done'?'已收款':'已退还'} ${part.amount}`,time:now,status:'local',attachments:[],transferReceipt:{...data,messageId:id,amount:part.amount,note:part.note}};
  session.messages.push(receipt);return receipt;
 }
-export function openRedPacket(state,id,index){
+export function findGift(state,id,index){
+ const session=state.sessions.find(item=>item.id===state.active);
+ const message=session?.messages.find(item=>item.id===id);
+ const part=message?.role==='assistant'?splitLiveReply(message.text)[index]:null;
+ return part?.kind==='gift'?{message,part}:null;
+}
+
+export function acceptGift(message,index,part){
+ if(part.role!=='assistant'||transferStatus(message,index,part)!=='pending')return false;
+ const entry={index,signature:signature(part),status:'done'};
+ message.transferStates=[...(message.transferStates||[]).filter(item=>item.index!==index),entry];
+ return true;
+}
+
+export function findRedPacket(state,id,index){
  const session=state.sessions.find(item=>item.id===state.active),message=session?.messages.find(item=>item.id===id);
  const part=message?.role==='assistant'?splitLiveReply(message.text)[index]:null;
- if(!part||part.kind!=='redpacket'||part.role!=='assistant')throw new Error('这不是待拆开的红包。');
+ if(part?.kind==='redpacket')return {message,part};
+ return null;
+}
+export function openRedPacket(state,id,index){
+ const {message,part}=findRedPacket(state,id,index)||{};
+ if(part?.role!=='assistant')throw new Error('这不是待拆开的红包。');
  if(redpacketStatus(message,index,part)!=='pending')throw new Error('这个红包已经拆开过了。');
  const data={index,signature:signature(part),status:'done'};
  message.transferStates=[...(message.transferStates||[]).filter(item=>item.index!==index),data];

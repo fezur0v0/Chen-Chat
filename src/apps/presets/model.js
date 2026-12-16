@@ -1,6 +1,16 @@
 import { object,text,jsonData,libraryItems,fileTitle } from '../prompt-library/model.js';
 export const LIVE_PROMPT_ID='chenxinLiveFormat';
 export const LIVE_PROMPT_NAME='尘 · 线上气泡格式';
+const shareFormat=`char：[定位] 地点名|地址
+char：[链接] 标题|简介
+char：[音乐] 歌名|歌手`;
+const callFormat=`char：[通话] 未接来电
+char：[通话] 已拒接
+char：[通话] 通话结束|02:18`;
+const giftFormat='char：[礼物] 礼物名|寄语';
+const incomingCallFormat='char：[通话] 来电';
+const recordOnlyLiveLimits='定位、链接、音乐和通话记录只展示剧情信息。省略阅读状态，不要生成 [表情] 标签或实际网址。图片和语音类型仅表达剧情中的描述／文字。';
+const liveFormatLimits='剧情里想邀请用户语音通话时，发 [通话] 来电，由用户决定是否接听。一条回复最多发一次来电。结果由界面记录，只有在复述已发生的通话时才用其他通话状态。省略阅读状态，不要生成 [表情] 标签或实际网址。图片和语音类型仅表达剧情中的描述／文字。';
 export const LIVE_OUTPUT_FORMAT=`【尘 App 正文格式】
 你在和用户对话。默认的手机聊天写进 <live> 与 </live> 之间；若需要现实中的动作、环境等叙述，写在标签外。可以交替使用。不要用 Markdown 代码围栏包裹整条回复，不要输出 HTML、CSS 或脚本。
 <live> 内每条新消息另起一行，以 char：开头，char 是你扮演的角色。消息内换行不重复前缀。不要用角色名字代替 char。不要替用户编造台词、决定或操作。
@@ -11,18 +21,40 @@ char：[语音] 语音的文字内容|6秒
 char：[图片] 图片描述
 char：[转账] 52|备注
 char：[转账] 52|备注|已收款（或已退还）
-char：[红包] 祝福语
+char：[红包] 祝福语|8.88
+${giftFormat}
+${shareFormat}
+${incomingCallFormat}
+${callFormat}
 char：[引用] 被引用原话|回复内容
 user：[拉黑] 用户明确给出的消息
 下列内容单独成行、不加发送人：[时间] 时间、[系统] 提示、[拍一拍] 文本、[撤回] 文本。
-[已读] 单独成行，放在对应 user 消息之后。
-不要生成尚不支持的定位、音乐、链接等卡片。不要输出头像地址或图片网址；图片和语音类型仅表达剧情中的描述／文字，不表示真实图片生成或语音合成。
+${liveFormatLimits}
 例：
 <live>
 char：到家了吗？
 char：[语音] 外面有点凉，记得带外套。|5秒
 </live>
 收到的附件若只有文件名或“无转写”说明，就没有对应文件内容，不能假装已经读取。`;
+
+const previousLiveLimits='定位、链接、音乐只展示剧情信息。不要生成 [通话] 或 [表情] 标签，不要输出实际网址。图片和语音类型仅表达剧情中的描述／文字。';
+const preGiftLiveFormat=LIVE_OUTPUT_FORMAT.replace(`${giftFormat}\n`,'');
+const preAmountLiveFormat=preGiftLiveFormat.replace('char：[红包] 祝福语|8.88','char：[红包] 祝福语');
+const recordOnlyLiveFormat=preAmountLiveFormat.replace(`${incomingCallFormat}\n`,'').replace(liveFormatLimits,recordOnlyLiveLimits);
+const previousLiveFormat=recordOnlyLiveFormat
+ .replace(`${callFormat}\n`,'')
+ .replace(recordOnlyLiveLimits,`[已读] 单独成行，放在对应 user 消息之后。\n${previousLiveLimits}`);
+const preShareLiveFormat=previousLiveFormat
+ .replace(`${shareFormat}\n`,'')
+ .replace(previousLiveLimits,'不要生成尚不支持的定位、音乐、链接等卡片。不要输出头像地址或图片网址；图片和语音类型仅表达剧情中的描述／文字，不表示真实图片生成或语音合成。');
+const legacyLiveFormats=new Set([
+ preGiftLiveFormat,
+ preAmountLiveFormat,
+ recordOnlyLiveFormat,
+ previousLiveFormat,
+ preShareLiveFormat,
+ preShareLiveFormat.replace('char：[红包] 祝福语\n','').replace('定位、音乐、链接等卡片','定位、音乐、链接、红包等卡片'),
+]);
 
 export const CORE_PROMPTS={main:'主提示词',worldInfoBefore:'世界书 · 前置',personaDescription:'我的资料',charDescription:'角色描述',charPersonality:'角色性格',scenario:'场景',worldInfoAfter:'世界书 · 后置',dialogueExamples:'示例对话',chatHistory:'聊天记录',jailbreak:'历史后指令',[LIVE_PROMPT_ID]:LIVE_PROMPT_NAME,nsfw:'辅助提示词',enhanceDefinitions:'设定补充'};
 export const ACTIVE_MARKERS=new Set(['chatHistory','charDescription','personaDescription']);
@@ -47,7 +79,14 @@ function selectOrderGroup(groups){
 export function presetPayload(value) {
  if(!object(value)||!Array.isArray(value.prompts)||value.prompts.length>500)throw new Error('请选择聊天补全预设 JSON（包含 prompts 提示词列表）。');
  const raw=jsonData(value),ids=new Set();
- for(const prompt of raw.prompts){if(!object(prompt)||typeof prompt.identifier!=='string'||ids.has(prompt.identifier))throw new Error('提示词标识缺失或重复。');ids.add(prompt.identifier);if(!prompt.marker&&typeof prompt.content!=='string')throw new Error('提示词正文格式不正确。');}
+ for(const prompt of raw.prompts){
+  if(!object(prompt)||typeof prompt.identifier!=='string'||ids.has(prompt.identifier))throw new Error('提示词标识缺失或重复。');
+  ids.add(prompt.identifier);
+  if(!prompt.marker&&typeof prompt.content!=='string')throw new Error('提示词正文格式不正确。');
+  if(prompt.identifier===LIVE_PROMPT_ID&&!prompt.marker&&legacyLiveFormats.has(prompt.content.replace(/\r\n/g,'\n'))){
+   prompt.content=LIVE_OUTPUT_FORMAT;
+  }
+ }
  if(raw.prompt_order!==undefined&&(!Array.isArray(raw.prompt_order)||raw.prompt_order.some(group=>!object(group)||!Array.isArray(group.order)||group.order.some(item=>!object(item)||typeof item.identifier!=='string'))))throw new Error('提示词编排格式不正确。');
  // Import prompt configuration, never provider endpoints, credentials or headers.
  return Object.fromEntries(['prompts','prompt_order',...parameters].filter(key=>Object.hasOwn(raw,key)).map(key=>[key,raw[key]]));

@@ -1,4 +1,4 @@
-const scrollAreas = '.page-content, .messages, .phone-scroll, .takeaway-scroll, .forum-scroll, #diary-entry-form, .diary-mood-editor';
+const scrollAreas = '.page-content, .phone-scroll, .takeaway-scroll, .forum-scroll, #diary-entry-form, .diary-mood-editor';
 const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 const idleDelay = 150;
 const inputWindow = 500;
@@ -43,7 +43,7 @@ export function bindTopbarScroll(app) {
    return;
   }
   const shell = area.closest('.shell');
-  if (!shell || !['app', 'chat'].includes(shell.dataset.topbar)) return;
+  if (shell?.dataset.topbar !== 'app') return;
   const hasInput = input && input.until >= performance.now() && area.contains(input.target);
   if (!hasInput && active?.area !== area) return;
   active = { area, shell };

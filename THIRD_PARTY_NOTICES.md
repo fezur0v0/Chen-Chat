@@ -185,10 +185,38 @@ The diary rich-text editor bundles Tiptap 3.31.3, ProseMirror and their runtime 
 ## Tabler Icons v3.35.0
 
 `src/apps/takeaway/icons.js` embeds selected Tabler outline SVGs for the
-simulated takeaway catalog and its controls. The app applies its own colors
+simulated takeaway catalog and its controls, and `src/icons.js` embeds
+`message-circle-heart` for the chat reply trigger. The app applies its own colors
 and stroke width. The full MIT license is in `assets/licenses/tabler-icons.txt`.
 
 Source: https://github.com/tabler/tabler-icons/tree/v3.35.0/icons/outline
+
+## Heroicons v1.0.6
+
+`src/icons.js` embeds the outline `chevron-double-left` path for call controls.
+Source: https://github.com/tailwindlabs/heroicons/blob/v1.0.6/src/outline/chevron-double-left.svg
+
+MIT License
+
+Copyright (c) 2020 Refactoring UI Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ## liquid-glass (optical bezel refraction shader)
 

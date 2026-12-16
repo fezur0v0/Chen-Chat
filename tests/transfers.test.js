@@ -4,6 +4,7 @@ import {createState,normalizeState,exportData} from '../src/store.js';
 import {settleTransfer,transferStatus,openRedPacket,redpacketStatus} from '../src/chat-content/transfers.js';
 import {splitLiveReply} from '../src/chat-content/live.js';
 import {chat} from '../src/views.js';
+import {renderRedPacketDialog} from '../src/chat-content/red-packet.js';
 function fixture(){const state=createState();state.sessions[0].messages=[{id:'source',role:'assistant',text:'<live>\nchar：[转账] 52|奶茶钱\nchar：[转账] 88|打车费\nuser：[转账] 100|我的转账\n</live>',time:1,attachments:[]}];return state;}
 test('each received transfer settles once and appends a persistent matching receipt',()=>{
  const state=fixture(),source=state.sessions[0].messages[0];
@@ -28,15 +29,25 @@ test('corrupt transfer states are ignored and explicit refunded cards stay non-a
 });
 test('red packet cards parse, open once, and persist across backup export/import',()=>{
  const state=createState();
- state.sessions[0].messages=[{id:'rp1',role:'assistant',text:'<live>\nchar：[红包] 晚安好梦\nchar：[红包] 已经拆过|已领取\n</live>',time:1,attachments:[]}];
+ state.sessions[0].messages=[{id:'rp1',role:'assistant',text:'<live>\nchar：[红包] 晚安好梦|8.88\nchar：[红包] 已经拆过|已领取\n</live>',time:1,attachments:[]}];
  const parts=splitLiveReply(state.sessions[0].messages[0].text);
  assert.equal(parts[0].kind,'redpacket');assert.equal(parts[0].greeting,'晚安好梦');assert.equal(parts[0].status,'pending');
  assert.equal(parts[1].kind,'redpacket');assert.equal(parts[1].status,'done');
- assert.equal((chat(state).match(/data-redpacket-action="open"/g)||[]).length,1);
+ assert.equal(parts[1].amount,'');
+ assert.equal((chat(state).match(/data-redpacket-message="rp1"/g)||[]).length,2);
+ assert(!chat(state).includes('8.88'));
+ const pending=renderRedPacketDialog(state,parts[0],'pending');
+ assert.match(pending,/data-redpacket-open/);
+ assert(!pending.includes('8.88'));
  const opened=openRedPacket(state,'rp1',0);
  assert.equal(opened.greeting,'晚安好梦');
+ assert.equal(opened.amount,'8.88');
+ const claimed=renderRedPacketDialog(state,opened,'done');
+ assert.match(claimed,/¥8\.88/);
+ assert(!claimed.includes('data-redpacket-open'));
  assert.throws(()=>openRedPacket(state,'rp1',0),/拆开/);
  const restored=normalizeState(JSON.parse(exportData(state))),saved=restored.sessions[0].messages[0];
  assert.equal(redpacketStatus(saved,0,splitLiveReply(saved.text)[0]),'done');
- assert(!chat(restored).includes('data-redpacket-action='));
+ assert.match(chat(restored),/data-redpacket-status="done"[^>]*data-redpacket-index="0"/);
+ assert(!chat(restored).includes('8.88'));
 });

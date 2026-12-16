@@ -4,8 +4,9 @@ import {readFileSync} from 'node:fs';
 import {splitMoomContent,renderMoomBody} from '../src/apps/moom/message.js';
 import {normalizeMoom} from '../src/apps/moom/model.js';
 import {splitLiveReply,conversationTimeline,estimateVoiceSeconds} from '../src/chat-content/live.js';
-import {chat,sessions} from '../src/views.js';
-import {createState} from '../src/store.js';
+import {chat,pendingChatReply,sessions} from '../src/views.js';
+import {createState,normalizeState} from '../src/store.js';
+import {callDeadline,callHistoryNote,ringingTime,updateCall} from '../src/chat-content/call/model.js';
 
 function fixture(){
  const scene={id:'scene',title:'海边',created:1000,updated:1000,status:'active',tone:'sea',premise:'',timeLabel:'夜晚',place:'海边',statusPanel:{},entries:[
@@ -47,15 +48,17 @@ test('optional reasoning summaries survive normalization without changing legacy
 });
 
 test('online bubbles and offline prose retain their order and user input stays literal',()=>{
- const raw='窗外在下雨。<live>char：到家了吗？\n路上慢点。\nUSER:到了\n[已读]</live>他放下手机。';
+ const raw='窗外在下雨。<live>char：到家了吗？\n路上慢点。\nUSER:到了\n[已读]\nchar: [已读]\n</live>他放下手机。';
  const parts=splitLiveReply(raw);
  assert.deepEqual(parts.map(part=>part.kind),['offline','bubble','bubble','offline']);
  assert.equal(parts[1].text,'到家了吗？\n路上慢点。');
- assert.equal(parts[2].role,'user');assert.equal(parts[2].read,true);
+ assert.deepEqual(parts[2],{kind:'bubble',role:'user',text:'到了'});
  const state=createState(),session=state.sessions[0];
  session.messages=[{id:'a',role:'assistant',time:1,text:raw,attachments:[]},{id:'b',role:'user',time:2,text:'<live>原样输入</live>',attachments:[]}];
  const rendered=chat(state);
  assert(rendered.includes('conversation-live-row is-user'));assert(rendered.includes('&lt;live&gt;原样输入&lt;/live&gt;'));
+ assert(!rendered.includes('已读'));
+ assert.deepEqual(splitLiveReply('<live>char: [已',{streaming:true}),[]);
  assert(rendered.indexOf('窗外在下雨')<rendered.indexOf('到家了吗'));
  assert(rendered.indexOf('到家了吗')<rendered.indexOf('他放下手机'));
 });
@@ -69,6 +72,79 @@ test('old stories appear inline, invitations are hidden, and the list still has 
  assert(!page.includes('data-invitation-action')&&!page.includes('data-story-action'));
  assert.equal((sessions(state,'窗边的旧记录').match(/data-open=/g)||[]).length,1);
  assert.equal(JSON.stringify(state),before);
+});
+
+test('live shares render as message cards and keep model content literal',()=>{
+ const raw=`<live>
+char：[定位] 月见书店｜梧桐路 18 号
+user: [链接] <b>标题</b>|https://example.test/?a=1&b=2
+周末可以去
+[已读]
+char：[音乐] 夜航|林间电台|现场版
+char：[通话] 未接来电
+user：[通话] 已拒接
+char：[通话] 通话结束|02:18
+</live>`;
+ const parts=splitLiveReply(raw);
+ assert.deepEqual(parts.map(({kind,title,detail})=>[kind,title,detail]),[
+  ['location','月见书店','梧桐路 18 号'],
+  ['link','<b>标题</b>','https://example.test/?a=1&b=2\n周末可以去'],
+  ['music','夜航','林间电台|现场版'],
+  ['call','未接来电',''],
+  ['call','已拒接',''],
+  ['call','通话结束','02:18'],
+ ]);
+ assert(!Object.hasOwn(parts[1],'read'));
+ assert.equal(parts[0].text,'月见书店 · 梧桐路 18 号');
+ const state=createState();
+ state.sessions[0].messages=[{id:'a',role:'assistant',time:1,text:raw,attachments:[]}];
+ const html=chat(state);
+ for(const kind of ['location','link','music','call'])assert(html.includes(`data-live-part="${kind}"`));
+ assert.match(html,/class="live-share-detail">02:18<\/span>/);
+ assert.match(html,/class="mist-source">.*example\.test/);
+ assert.match(html,/class="mist-track"/);
+ state.appearance.bubbleTheme='liquid-glass';
+ const liquid=chat(state);
+ assert(!liquid.includes('mist-share'));
+ assert(liquid.includes('live-share-mark'));
+ assert(!html.includes('已读'));
+ assert(html.includes('&lt;b&gt;标题&lt;/b&gt;'));
+ assert(html.includes('https://example.test/?a=1&amp;b=2'));
+ assert(!html.includes('href="https://example.test'));
+ assert.deepEqual(splitLiveReply('<live>char：[定位] |</live>'),[]);
+ assert.equal(splitLiveReply('<live>char：[表情] 挥手</live>')[0].kind,'bubble');
+ assert.deepEqual(splitLiveReply('<live>char：[音',{streaming:true}),[]);
+ assert.deepEqual(splitLiveReply('<live>char：[音乐] 夜航|林',{streaming:true}),[]);
+ assert.equal(splitLiveReply('<live>char：[音乐] 夜航|林间电台\n',{streaming:true})[0].kind,'music');
+});
+
+test('incoming calls can be declined or answered once and retain the result after reload',()=>{
+ const state=createState();
+ const message={id:'a',role:'assistant',time:Date.now(),text:'<live>char：[通话] 来电\nchar：[通话] 来电\nuser：[通话] 来电</live>',attachments:[]};
+ state.sessions[0].messages=[message];
+ assert.equal((chat(state).match(/data-call-action="accept"/g)||[]).length,2);
+ assert(!pendingChatReply(state,message).includes('data-call-action='));
+ assert.equal(ringingTime(callDeadline(message),message.time),'00:30');
+ assert.equal(ringingTime(callDeadline(message),callDeadline(message)-1),'00:01');
+ assert.equal(updateCall(message,0,'answered',0,()=>true,callDeadline(message)),false);
+ assert.equal(updateCall(message,0,'declined',0,()=>false),false);
+ assert.equal(message.callStates,undefined);
+ assert.equal(updateCall(message,0,'declined',0,()=>true),true);
+ assert.equal(updateCall(message,0,'answered',0,()=>true),false);
+ assert.equal(updateCall(message,2,'answered',0,()=>true),false);
+ assert.equal(updateCall(message,1,'answered',0,()=>true),true);
+ assert.equal(updateCall(message,1,'ended',138,()=>true),true);
+ assert.equal(updateCall(message,1,'ended',139,()=>true),false);
+ const restored=normalizeState(JSON.parse(JSON.stringify(state)));
+ const saved=restored.sessions[0].messages[0];
+ assert.equal(callHistoryNote(saved),'【通话结果】已拒接\n【通话结果】通话结束 · 2:18');
+ assert(!chat(restored).includes('data-call-action='));
+ assert(chat(restored).includes('2:18'));
+ const expired={...message,time:Date.now()-31000,callStates:undefined};
+ restored.sessions[0].messages=[expired];
+ assert.equal(callHistoryNote(expired),'【通话结果】未接来电\n【通话结果】未接来电');
+ assert(!chat(restored).includes('data-call-action='));
+ assert(chat(restored).includes('未接来电'));
 });
 
 test('special live messages keep field splits, and block chrome only appears on the user side',()=>{
@@ -93,8 +169,7 @@ user：[拒收] 旧写法也算拉黑
  const pending=parts.find(part=>part.kind==='transfer'&&part.role==='assistant');
  assert.equal(pending.amount,'52');assert.equal(pending.note,'奶茶|和蛋糕钱');assert.equal(pending.status,'pending');
  const done=parts.find(part=>part.kind==='transfer'&&part.role==='user');
- assert.equal(done.note,'奶茶钱');assert.equal(done.status,'done');assert.equal(done.read,undefined);
- assert.equal(parts.filter(part=>part.kind==='blocked').at(-1).read,true);
+ assert.equal(done.note,'奶茶钱');assert.equal(done.status,'done');
  const quote=parts.find(part=>part.kind==='quote');
  assert.equal(quote.quote,'到家了吗');assert.equal(quote.text,'快到了|你呢');
  assert.equal(parts.filter(part=>part.kind==='blocked').length,2);

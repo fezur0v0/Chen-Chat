@@ -1,0 +1,27 @@
+.conversation-live-row .live-stack:has(>.mist-share){width:250px}
+.live-share-card.mist-share{padding:7px;gap:12px}
+.mist-share .live-share-copy{flex:1;padding:4px 6px 4px 0}
+.mist-share .live-share-copy strong{font-size:15px}
+.mist-art{
+ flex:none;display:grid;place-items:center;width:37%;aspect-ratio:1;
+ border-radius:11px;background:center/cover no-repeat url('./dusk.svg');
+}
+.mist-share[data-live-part=music] svg{
+ width:30px;height:30px;padding:6px;fill:white;color:white;
+ border:1.5px solid;border-radius:50%;background:#142d4950;
+}
+.mist-track{height:3px;background:color-mix(in srgb,currentColor 14%,transparent);border-radius:3px;margin:11px 1px 4px;position:relative}
+.mist-track::before,.mist-track::after{content:"";position:absolute;left:0;background:currentColor;border-radius:6px;opacity:.72}
+.mist-track::before{width:53%;height:100%}
+.mist-track::after{left:53%;width:7px;height:7px;top:-2px}
+.mist-share[data-live-part=location]{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+.mist-share[data-live-part=location] .live-share-copy{padding:2px 7px 5px}
+.mist-share[data-live-part=location] .mist-art{width:100%;aspect-ratio:2.8;background-image:url('./river.svg')}
+.mist-share[data-live-part=location] svg{width:24px;height:24px;color:#416990;fill:currentColor;filter:drop-shadow(0 1px 1px white)}
+.mist-share[data-live-part=location] circle{fill:white;stroke:white}
+.mist-share[data-live-part=link]{flex-direction:row-reverse;padding-left:14px}
+.mist-share[data-live-part=link] .mist-art{
+ width:32%;background-image:url('./window.svg');
+}
+.mist-source{display:flex;align-items:center;gap:5px;margin-top:6px;color:var(--quiet);font-size:11px}
+.mist-source svg{width:15px;height:15px;flex:none;rotate:-40deg}

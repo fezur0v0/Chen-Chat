@@ -1,7 +1,13 @@
 const liveTag=/<(\/?live)\s*>/gi;
 const rolePrefix=/^(char|user)\s*[:：]\s*/i;
-const centerPrefix=/^\[(时间|系统|拍一拍|撤回)\]\s*/;
-const specialPrefix=/^\[(语音|图片|转账|红包|引用|拉黑|拒收)\]\s*/;
+const centerTypes=['时间','系统','拍一拍','撤回'];
+const shareTypes=new Map([['定位','location'],['链接','link'],['音乐','music'],['通话','call']]);
+const shareKinds=new Set(shareTypes.values());
+const specialTypes=['语音','图片','转账','红包','礼物','引用','拉黑','拒收',...shareTypes.keys()];
+const centerPrefix=new RegExp(`^\\[(${centerTypes.join('|')})\\]\\s*`);
+const specialPrefix=new RegExp(`^\\[(${specialTypes.join('|')})\\]\\s*`);
+const legacyReadTag='[已读]';
+const streamingTags=[...centerTypes,...specialTypes].map(type=>`[${type}]`).concat(legacyReadTag);
 
 function fields(value,count){
  const parts=String(value||'').trim().split(/\s*[|｜]\s*/);
@@ -33,17 +39,29 @@ function parseBubble(role,body){
   return {kind:'voice',role,text:words,seconds:voiceSeconds(seconds,words)};
  }
  if(type==='图片')return {kind:'image',role,text:rest};
+ if(shareTypes.has(type)){
+  const [title,detail]=fields(rest,2);
+  return {kind:shareTypes.get(type),role,title,detail,text:shareText(title,detail)};
+ }
  if(type==='转账'){
   const [amount,noteRaw]=fields(rest,2);
   const pieces=noteRaw?noteRaw.split(/\s*[|｜]\s*/):[];
   const status=pieces.length>1?({'已收款':'done','已退还':'refused','已拒收':'refused'}[pieces.at(-1)]||'pending'):'pending';
   return {kind:'transfer',role,amount,note:status!=='pending'?pieces.slice(0,-1).join('|'):noteRaw,status,text:amount?`转账 ${amount}`:'转账'};
  }
+ if(type==='礼物'){
+  const [title,note]=fields(rest,2);
+  return {kind:'gift',role,title:title.slice(0,120),note:note.slice(0,1800),status:'pending',text:title?'礼物':''};
+ }
  if(type==='红包'){
-  const [greetingRaw,statusRaw]=fields(rest,2);
+  const [greetingRaw,amountOrStatus,finalStatus]=fields(rest,3);
+  const amountText=amountOrStatus.replace(/^[¥￥]\s*/,'');
+  const amount=/^\d{1,8}(?:\.\d{1,2})?$/.test(amountText)&&Number(amountText)>0
+   ?Number(amountText).toFixed(2):'';
+  const statusRaw=amount?finalStatus:amountOrStatus;
   const status=({'已领取':'done','已拆开':'done'}[statusRaw]||'pending');
   const greeting=greetingRaw||'恭喜发财，万事顺意';
-  return {kind:'redpacket',role,greeting,status,text:`红包 ${greeting}`};
+  return {kind:'redpacket',role,greeting,amount,status,text:`红包 ${greeting}`};
  }
  if(type==='引用'){
   const [quote,reply]=fields(rest,2);
@@ -54,31 +72,44 @@ function parseBubble(role,body){
  return {kind:'bubble',role,text:rest};
 }
 
+function shareText(title,detail){
+ return [title,detail].filter(Boolean).join(' · ');
+}
+
 function appendLine(current,line){
+ if(shareKinds.has(current.kind)){
+  current.detail=current.detail?`${current.detail}\n${line}`:line;
+  current.text=shareText(current.title,current.detail);
+  return;
+ }
+ if(current.kind==='gift'){
+  current.note=[current.note,line].filter(Boolean).join('\n').slice(0,1800);
+  return;
+ }
  const key=current.kind==='transfer'?'note':current.kind==='redpacket'?'greeting':'text';
  current[key]=current[key]?`${current[key]}\n${line}`:line;
 }
 
 function onlineRows(body,streaming=false){
  const rows=[];
- let current,lastUser;
+ let current;
  const lines=body.split(/\r?\n/);
  for(const [index,raw] of lines.entries()){
   const line=raw.trim();if(!line)continue;
   const prefix=rolePrefix.exec(line);
+  const content=prefix?line.slice(prefix[0].length):line;
+  if(content===legacyReadTag)continue;
   if(streaming&&index===lines.length-1){
-   const word=line.toLowerCase(),content=prefix?line.slice(prefix[0].length):line;
+   const word=line.toLowerCase();
    if(!prefix&&['char','user'].some(role=>role.startsWith(word)))continue;
-   if(content.startsWith('[')&&['[时间]','[系统]','[拍一拍]','[撤回]','[已读]','[语音]','[图片]','[转账]','[红包]','[引用]','[拉黑]','[拒收]'].some(tag=>tag.startsWith(content)||content.startsWith(tag)))continue;
+   if(content.startsWith('[')&&streamingTags.some(tag=>tag.startsWith(content)||content.startsWith(tag)))continue;
   }
-  if(line==='[已读]'){if(lastUser)lastUser.read=true;continue;}
   const center=centerPrefix.exec(line);
   if(center){rows.push({kind:'center',text:line.slice(center[0].length)});current=null;continue;}
   if(prefix||!current){
    const role=prefix?.[1].toLowerCase()==='user'?'user':'assistant';
-   current=parseBubble(role,prefix?line.slice(prefix[0].length):line);
+   current=parseBubble(role,content);
    rows.push(current);
-   if(current.role==='user')lastUser=current;
   }else appendLine(current,line);
  }
  return rows.filter(row=>row.text||row.quote||row.kind==='voice'||row.kind==='transfer'||row.kind==='redpacket');

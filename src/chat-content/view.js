@@ -1,10 +1,15 @@
+import {frostedShare} from '../chat-themes/frosted/shares.js';
 import {escape} from '../ui.js';
 import {icon} from '../icons.js';
 import {musicIcon} from '../apps/music/icons.js';
 import {drawerHeader} from '../drawer.js';
 import {formatVoiceTime,messageExcerpt} from './model.js';
 import {renderReplyContent} from './reply.js';
-import {transferStatus,redpacketStatus} from './transfers.js';
+import {renderGiftCard} from './gift/view.js';
+import {transferStatus} from './transfers.js';
+import {renderRedPacketCard} from './red-packet.js';
+import {callOutcome,callRecord,isIncomingCall} from './call/model.js';
+import {renderIncomingCall} from './call/view.js';
 
 function reasoningLabel(waiting=false){
  return `<span class="reasoning-text" lang="en"${waiting?' aria-hidden="true"':''}>MISS YOU${waiting?'<span class="reasoning-dots">...</span>':''}</span>`;
@@ -46,7 +51,7 @@ export function generationStopButton(){
  return `<button type="button" class="generation-stop" data-action="generation-stop" aria-label="停止生成" title="停止生成"><span class="generation-stop-ripple" aria-hidden="true"><i></i></span></button>`;
 }
 export function voiceComposer(canReply,busy=false){
- return `<div class="compose-row voice-compose-row"><button type="button" data-voice-action="mode" aria-label="切回键盘">${icon('keyboard')}</button><button type="button" class="voice-hold" data-voice-action="hold">按住说话</button>${busy?generationStopButton():canReply?`<button type="button" class="voice-reply" data-action="voice-reply" aria-label="让对方回复">${icon('paw-print')}</button>`:''}</div>`;
+ return `<div class="compose-row voice-compose-row"><button type="button" data-voice-action="mode" aria-label="切回键盘">${icon('keyboard')}</button><button type="button" class="voice-hold" data-voice-action="hold">按住说话</button>${busy?generationStopButton():canReply?`<button type="button" class="voice-reply" data-action="voice-reply" aria-label="让对方回复">${icon('reply-heart')}</button>`:''}</div>`;
 }
 export function voiceCaptureLayer(){
  return `<div class="voice-capture" data-voice-target="send" hidden><div class="voice-capture-status" role="status"><span class="voice-capture-wave" aria-hidden="true">${liveWave.map(h=>`<i style="--h:${h}px"></i>`).join('')}</span><span data-voice-status></span></div><div class="voice-capture-choices" aria-hidden="true"><span data-voice-zone="cancel">${icon('close')}取消</span><span data-voice-zone="text">${icon('note-case-sensitive')}转文字</span></div></div>`;
@@ -59,19 +64,32 @@ function formatTransferAmount(raw){
 function quotedName(state,role){
  return role==='user'?(state.persona?.name||'对方'):(state.home?.userName||'我');
 }
+const liveShares={
+ location:{label:'定位',symbol:()=>icon('map-pin')},
+ link:{label:'链接',symbol:()=>icon('link-2')},
+ music:{label:'音乐',symbol:()=>musicIcon('disc')},
+ call:{label:'通话',symbol:()=>icon('phone')},
+};
+function renderLiveShare(part,state){
+ const {label,symbol}=liveShares[part.kind];
+ if(part.kind!=='call'&&state.appearance?.bubbleTheme!=='liquid-glass')return frostedShare(part,label);
+ return `<div class="live-share-card" data-live-part="${part.kind}"><span class="live-share-mark">${symbol()}</span><div class="live-share-copy">${part.title?`<span class="sr-only">${label} </span>`:''}<strong>${escape(part.title||label)}</strong>${part.detail?`<span class="live-share-detail">${escape(part.detail)}</span>`:''}</div></div>`;
+}
 export function renderLiveRow(part,state,{message,index,receipt=false,preview=false}={}){
  if(part.kind==='transfer')part={...part,status:transferStatus(receipt?null:message,index,part)};
- if(part.kind==='redpacket')part={...part,status:redpacketStatus(receipt?null:message,index,part)};
  const user=part.role==='user';
- const read=part.read?'<p class="live-read" data-live-part="read">已读</p>':'';
+ const incoming=isIncomingCall(part),outcome=incoming&&!preview?callOutcome(message,index,part):null;
  const body=part.kind==='voice'?`<button type="button" class="bubble live-voice" data-live-part="voice" data-live-voice aria-label="语音 ${formatVoiceTime(part.seconds)}，长按转文字"><span class="voice-row"><span class="voice-play" aria-hidden="true">${musicIcon('play')}</span>${waveMarkup(liveWave)}<span class="voice-sec">${formatVoiceTime(part.seconds)}</span></span></button>${part.text?`<p class="live-voice-text" data-live-voice-text hidden>${escape(part.text)}</p>`:''}`
   :part.kind==='image'?`<div class="bubble live-image" data-live-part="image">${escape(part.text)}</div>`
+  :incoming&&!outcome&&message&&!preview?renderIncomingCall(state,message,index)
+  :Object.hasOwn(liveShares,part.kind)?renderLiveShare(callRecord(part,outcome),state)
   :part.kind==='transfer'?`<div class="live-transfer ${part.status!=='pending'?'is-done':''}" data-live-part="transfer" data-transfer-status="${part.status}"><div class="transfer-head">转账</div><div class="transfer-body"><div class="transfer-mark" aria-hidden="true">$</div><div class="transfer-copy"><div class="transfer-amount">${escape(formatTransferAmount(part.amount))}</div>${part.note?`<div class="transfer-note">${escape(part.note)}</div>`:''}</div></div><div class="transfer-foot">${part.status==='done'?'<span class="transfer-done">已收款</span>':part.status==='refused'?'<span class="transfer-done">已退还</span>':!user&&message&&!receipt?`<button type="button" class="transfer-receive" data-transfer-action="done" data-transfer-message="${escape(message.id)}" data-transfer-index="${index}">收款</button><button type="button" class="transfer-refuse" data-transfer-action="refused" data-transfer-message="${escape(message.id)}" data-transfer-index="${index}">拒收</button>`:'<span class="transfer-done">待收款</span>'}</div></div>`
-  :part.kind==='redpacket'?`<div class="live-redpacket ${part.status!=='pending'?'is-done':''}" data-live-part="redpacket" data-redpacket-status="${part.status}"><div class="redpacket-body"><div class="redpacket-seal" aria-hidden="true">${part.status==='done'?'✓':'福'}</div><div class="redpacket-copy"><div class="redpacket-title">${escape(part.greeting)}</div><div class="redpacket-sub">${part.status==='done'?'已拆开':user?'等待对方拆开':'轻触拆开这份心意'}</div></div></div><div class="redpacket-foot">${part.status==='done'?'<span class="redpacket-done">已领取红包</span>':!user&&message&&!receipt?`<button type="button" class="redpacket-open" data-redpacket-action="open" data-redpacket-message="${escape(message.id)}" data-redpacket-index="${index}">拆开红包</button>`:'<span class="redpacket-done">红包</span>'}</div></div>`
+  :part.kind==='gift'?renderGiftCard(part,{message,index,preview})
+  :part.kind==='redpacket'?renderRedPacketCard(part,{message,index,preview})
   :part.kind==='quote'?`<div class="bubble live-quote" data-live-part="quote"><span class="quote-box"><span class="quote-name">${escape(quotedName(state,part.role))}</span><span class="quote-src">${escape(part.quote)}</span></span>${part.text?`<div class="quote-body">${escape(part.text)}</div>`:''}</div>`
   :part.kind==='blocked'?`<div class="block-row"><span class="block-mark" role="img" aria-label="拉黑">!</span><div class="bubble" data-live-part="blocked">${escape(part.text)}</div></div><p class="block-hint">消息已发出，但被对方拉黑了</p>`
   :`<div class="bubble" data-live-part="bubble">${escape(part.text)}</div>`;
- return `<div class="conversation-live-row ${user?'is-user':''}" ${message?`data-arrival-bubble="${escape(message.id)}/${receipt?'receipt':index}"`:''}><div class="live-stack" ${preview&&['voice','transfer','redpacket'].includes(part.kind)?'inert':''}>${body}${read}</div></div>`;
+ return `<div class="conversation-live-row ${user?'is-user':''}" ${message?`data-arrival-bubble="${escape(message.id)}/${receipt?'receipt':index}"`:''}><div class="live-stack" ${preview&&['voice','transfer','redpacket'].includes(part.kind)?'inert':''}>${body}</div></div>`;
 }
 export function voiceMessage(attachment,message){
  const voice=attachment.voice;if(!voice)return '';

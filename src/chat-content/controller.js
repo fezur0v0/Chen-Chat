@@ -136,7 +136,7 @@ export function createChatMedia({files=voiceFile,app,getState,getUI,isChat,rende
  app.addEventListener('click',event=>{
   if(event.target.closest('[data-voice-action=mode]')){
    if(recorder.active)return;
-   const ui=getUI();ui.voiceMode=!ui.voiceMode;render();
+   const ui=getUI();ui.voiceMode=!ui.voiceMode;ui.tray='';render();
    app.querySelector(ui.voiceMode?'[data-voice-action=hold]':'[name=message]')?.focus({preventScroll:true});
    return;
   }

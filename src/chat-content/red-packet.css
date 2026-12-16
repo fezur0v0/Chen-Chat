@@ -1,0 +1,118 @@
+/* Card and dialog geometry. The chat themes supply the surface materials. */
+.live-redpacket,.redpacket-panel{
+ color:var(--packet-ink);
+ -webkit-backdrop-filter:var(--packet-filter);
+ backdrop-filter:var(--packet-filter);
+}
+.conversation-live-row .live-stack:has(>.live-redpacket){width:228px}
+.live-redpacket,button.live-redpacket{
+ display:block;width:100%;padding:0;overflow:hidden;text-align:left;white-space:normal;
+ border:1px solid var(--packet-rim);border-radius:14px;
+ background:var(--packet-card);
+ box-shadow:var(--packet-card-shadow);
+}
+.live-redpacket[data-redpacket-status=done]{
+ background:var(--packet-card-claimed);
+}
+.redpacket-body{display:flex;align-items:center;gap:11px;min-height:67px;padding:11px 12px}
+.redpacket-mark{
+ position:relative;flex:none;width:31px;height:37px;overflow:hidden;border-radius:7px;
+ border:1px solid var(--packet-mark-rim);background:var(--packet-mark);
+ box-shadow:var(--packet-mark-shadow);
+}
+.redpacket-mark::before{
+ content:'';position:absolute;inset:-3px -1px auto;height:22px;border-radius:0 0 50% 50%;
+ background:var(--packet-mark-fold);border-bottom:1px solid var(--packet-mark-fold-rim);
+}
+.redpacket-mark::after{
+ content:'';position:absolute;left:50%;top:14px;width:9px;height:9px;translate:-50%;
+ border-radius:50%;background:var(--packet-mark-seal);box-shadow:var(--packet-seal-shadow);
+}
+.redpacket-copy{display:grid;gap:3px;min-width:0}
+.redpacket-title{
+ display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+ font-size:14px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;
+}
+.redpacket-sub{font-size:11px;line-height:1.4;color:var(--packet-muted)}
+.redpacket-foot{
+ display:block;padding:4px 12px;border-top:1px solid var(--packet-foot-rim);
+ background:var(--packet-foot);font-size:11px;line-height:1.4;
+}
+
+dialog.redpacket-dialog{
+ position:fixed;inset:0;margin:auto;width:min(292px,calc(100vw - 42px));
+ height:min(394px,calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+ max-width:none;max-height:none;overflow:visible;padding:0;text-align:center;border:0;background:none;
+}
+.redpacket-panel{
+ position:absolute;inset:0;overflow:hidden;isolation:isolate;
+ border:1px solid var(--packet-rim);border-radius:28px;
+ box-shadow:var(--packet-dialog-shadow);
+ background:var(--packet-dialog);
+}
+.redpacket-dialog::backdrop{background:var(--packet-scrim)}
+.redpacket-dialog[open]{animation:redpacket-appear 210ms cubic-bezier(.2,.7,.2,1) both}
+.redpacket-close{
+ position:absolute;top:6px;right:6px;z-index:4;display:grid;place-items:center;
+ width:44px;height:44px;border-radius:50%;color:var(--packet-muted);
+}
+.redpacket-close svg{width:20px;height:20px}
+.redpacket-sender{
+ position:absolute;z-index:1;inset:12% 20px auto;display:grid;justify-items:center;gap:7px;
+ overflow-wrap:anywhere;
+}
+.redpacket-identity{display:grid;justify-items:center;gap:7px;min-width:0;max-width:100%}
+.redpacket-name-suffix{display:none}
+.redpacket-sender .redpacket-avatar{
+ width:54px;height:54px;color:var(--packet-avatar-ink);background:var(--packet-cream);
+ border:1px solid var(--packet-rim);box-shadow:var(--packet-avatar-shadow);
+}
+.redpacket-name,.redpacket-greeting{
+ display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;
+}
+.redpacket-name{-webkit-line-clamp:1;font-size:13px;color:var(--packet-muted)}
+.redpacket-greeting{
+ -webkit-line-clamp:3;font-family:var(--font-en);font-size:clamp(17px,5.4vw,23px);line-height:1.35;
+}
+.redpacket-fold{
+ position:absolute;z-index:2;inset:70% -8% 0;pointer-events:none;
+ border-radius:49% 49% 0 0 / 18% 18% 0 0;border-top:1px solid var(--packet-rim);
+ background:var(--packet-fold);
+}
+.redpacket-open{
+ position:absolute;z-index:3;left:50%;top:70%;translate:-50% -50%;
+ width:72px;height:72px;border:1px solid var(--packet-button-rim);border-radius:50%;padding:0;
+ background:var(--packet-button);color:var(--packet-button-ink);
+ box-shadow:var(--packet-button-shadow);
+ font:600 32px/1 var(--font-en);
+}
+.redpacket-dialog :focus-visible,.live-redpacket:focus-visible{outline:2px solid var(--packet-cream);outline-offset:-4px}
+.redpacket-receipt{
+ position:absolute;z-index:1;inset:15% 8% 29%;display:grid;align-content:start;justify-items:center;
+ gap:8px;padding:21px 10px;background:var(--packet-receipt);color:var(--packet-receipt-ink);
+ border-radius:32px 32px 9px 9px;border:1px solid var(--packet-receipt-rim);box-shadow:var(--packet-receipt-shadow);
+ overflow-wrap:anywhere;
+}
+.redpacket-receipt p{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:1}
+.redpacket-receipt span{font-size:13px}
+.redpacket-amount{
+ font-family:var(--font-en);font-size:clamp(27px,11vw,48px);line-height:1.2;
+ font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere;
+}
+.redpacket-dialog[data-packet-state=done] .redpacket-receipt{animation:redpacket-reveal 300ms cubic-bezier(.22,.7,.2,1) both}
+.redpacket-waiting,.redpacket-error{
+ position:absolute;z-index:3;inset:auto 15px 7%;font-size:12px;line-height:1.5;color:var(--packet-ink);
+}
+@keyframes redpacket-appear{from{opacity:0;scale:.96}to{opacity:1;scale:1}}
+@keyframes redpacket-reveal{from{opacity:0;translate:0 30%}to{opacity:1;translate:0 0}}
+@media(max-height:410px){
+ .redpacket-sender .redpacket-avatar{width:36px;height:36px}
+ .redpacket-sender,.redpacket-identity{gap:4px}
+ .redpacket-greeting{-webkit-line-clamp:2;font-size:17px}
+ .redpacket-open{width:55px;height:55px;font-size:25px}
+ .redpacket-receipt{padding-top:14px;gap:4px}
+ .redpacket-amount{font-size:32px}
+}
+@media(prefers-reduced-motion:reduce){
+ .redpacket-dialog[open],.redpacket-dialog[data-packet-state=done] .redpacket-receipt{animation:none}
+}

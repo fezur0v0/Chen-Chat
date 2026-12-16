@@ -7,6 +7,34 @@ import { parseLibraryFile } from '../src/apps/prompt-library/model.js';
 import { worldbook } from '../src/apps/worldbook/view.js';
 import { presets,promptEditor } from '../src/apps/presets/view.js';
 import { buildChatContext } from '../src/chat-api/context.js';
+
+test('only untouched built-in live prompts gain call records and red packet amounts and drop read receipts',()=>{
+ const preGift=LIVE_OUTPUT_FORMAT.replace(/^char：\[礼物\].*\n/m,'');
+ const preAmount=preGift.replace('[红包] 祝福语|8.88','[红包] 祝福语');
+ const recordOnly=preAmount
+  .replace('char：[通话] 来电\n','')
+  .replace(/^剧情里想邀请用户语音通话时，.*$/m,'定位、链接、音乐和通话记录只展示剧情信息。省略阅读状态，不要生成 [表情] 标签或实际网址。图片和语音类型仅表达剧情中的描述／文字。');
+ const previous=recordOnly
+  .replace(/^char：\[通话\].*\n/gm,'')
+  .replace(/^定位、链接、音乐和通话记录只展示剧情信息。.*$/m,'[已读] 单独成行，放在对应 user 消息之后。\n定位、链接、音乐只展示剧情信息。不要生成 [通话] 或 [表情] 标签，不要输出实际网址。图片和语音类型仅表达剧情中的描述／文字。');
+ const older=previous
+  .replace(/^char：\[(定位|链接|音乐)\].*\n/gm,'')
+  .replace(/^定位、链接、音乐只展示剧情信息。.*$/m,'不要生成尚不支持的定位、音乐、链接等卡片。不要输出头像地址或图片网址；图片和语音类型仅表达剧情中的描述／文字，不表示真实图片生成或语音合成。');
+ const payload={prompts:[{identifier:LIVE_PROMPT_ID,content:older}],
+  prompt_order:[{character_id:100001,order:[{identifier:LIVE_PROMPT_ID,enabled:false}]}]};
+ for(const content of [older,previous,recordOnly,preAmount,preGift]){
+  payload.prompts[0].content=content;
+  const updated=importPreset(payload,'旧版本.json');
+  assert.equal(updated.raw.prompts[0].content,LIVE_OUTPUT_FORMAT);
+  assert(updated.raw.prompts[0].content.includes('[通话] 通话结束'));
+  assert(updated.raw.prompts[0].content.includes('[通话] 来电'));
+  assert(updated.raw.prompts[0].content.includes('[红包] 祝福语|8.88'));
+  assert(!updated.raw.prompts[0].content.includes('[已读]'));
+  assert.equal(promptOrder(updated)[0].enabled,false);
+ }
+ payload.prompts[0].content+='\n我的改动';
+ assert.equal(importPreset(payload,'自定义.json').raw.prompts[0].content,payload.prompts[0].content);
+});
 const lore={entries:{'0':{uid:0,key:['小屋','/海边,小屋/i'],keysecondary:['雨天'],comment:'海边的小屋',content:'窗边种着薄荷。',constant:false,disable:false,position:4,order:100,depth:3,selectiveLogic:3,sticky:2,extensions:{custom:'保留'}}},extensions:{version:'test'}};
 const imported={prompts:[{identifier:'main',name:'主提示词',content:'用 {{char}} 的口吻回应 {{user}}。',role:'system',system_prompt:true},{identifier:'chatHistory',name:'聊天记录',marker:true},{identifier:'custom',name:'未编排',content:'原有正文',role:'user',extensions:{custom:42}}],prompt_order:[{character_id:100000,order:[{identifier:'custom',enabled:true}]},{character_id:100001,order:[{identifier:'main',enabled:true},{identifier:'chatHistory',enabled:false}]}],temperature:.8,top_p:.95,openai_max_tokens:2048,openai_max_context:16384,wi_format:'{0}',proxy_password:'do-not-import',custom_include_headers:'do-not-import',reverse_proxy:'https://private.invalid'};
 test('legacy backups get empty libraries; local configurations and unrelated data survive backup',()=>{
