@@ -1,4 +1,6 @@
 import {frostedShare} from '../chat-themes/frosted/shares.js';
+import {renderLiquidLocation} from '../chat-themes/liquid-glass/location.js';
+import {renderLiquidShare} from '../chat-themes/liquid-glass/shares.js';
 import {escape} from '../ui.js';
 import {icon} from '../icons.js';
 import {musicIcon} from '../apps/music/icons.js';
@@ -72,6 +74,8 @@ const liveShares={
 };
 function renderLiveShare(part,state){
  const {label,symbol}=liveShares[part.kind];
+ if(part.kind==='location'&&state.appearance?.bubbleTheme==='liquid-glass')return renderLiquidLocation(part,label);
+ if((part.kind==='link'||part.kind==='music')&&state.appearance?.bubbleTheme==='liquid-glass')return renderLiquidShare(part,label);
  if(part.kind!=='call'&&state.appearance?.bubbleTheme!=='liquid-glass')return frostedShare(part,label);
  return `<div class="live-share-card" data-live-part="${part.kind}"><span class="live-share-mark">${symbol()}</span><div class="live-share-copy">${part.title?`<span class="sr-only">${label} </span>`:''}<strong>${escape(part.title||label)}</strong>${part.detail?`<span class="live-share-detail">${escape(part.detail)}</span>`:''}</div></div>`;
 }
@@ -84,7 +88,7 @@ export function renderLiveRow(part,state,{message,index,receipt=false,preview=fa
   :incoming&&!outcome&&message&&!preview?renderIncomingCall(state,message,index)
   :Object.hasOwn(liveShares,part.kind)?renderLiveShare(callRecord(part,outcome),state)
   :part.kind==='transfer'?`<div class="live-transfer ${part.status!=='pending'?'is-done':''}" data-live-part="transfer" data-transfer-status="${part.status}"><div class="transfer-head">转账</div><div class="transfer-body"><div class="transfer-mark" aria-hidden="true">$</div><div class="transfer-copy"><div class="transfer-amount">${escape(formatTransferAmount(part.amount))}</div>${part.note?`<div class="transfer-note">${escape(part.note)}</div>`:''}</div></div><div class="transfer-foot">${part.status==='done'?'<span class="transfer-done">已收款</span>':part.status==='refused'?'<span class="transfer-done">已退还</span>':!user&&message&&!receipt?`<button type="button" class="transfer-receive" data-transfer-action="done" data-transfer-message="${escape(message.id)}" data-transfer-index="${index}">收款</button><button type="button" class="transfer-refuse" data-transfer-action="refused" data-transfer-message="${escape(message.id)}" data-transfer-index="${index}">拒收</button>`:'<span class="transfer-done">待收款</span>'}</div></div>`
-  :part.kind==='gift'?renderGiftCard(part,{message,index,preview})
+  :part.kind==='gift'?renderGiftCard(part,{message,index,preview,bubbleTheme:state.appearance?.bubbleTheme})
   :part.kind==='redpacket'?renderRedPacketCard(part,{message,index,preview})
   :part.kind==='quote'?`<div class="bubble live-quote" data-live-part="quote"><span class="quote-box"><span class="quote-name">${escape(quotedName(state,part.role))}</span><span class="quote-src">${escape(part.quote)}</span></span>${part.text?`<div class="quote-body">${escape(part.text)}</div>`:''}</div>`
   :part.kind==='blocked'?`<div class="block-row"><span class="block-mark" role="img" aria-label="拉黑">!</span><div class="bubble" data-live-part="blocked">${escape(part.text)}</div></div><p class="block-hint">消息已发出，但被对方拉黑了</p>`

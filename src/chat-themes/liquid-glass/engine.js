@@ -6,6 +6,9 @@
 // Decoupled from Appearance frosted opacity/blur; uses one shared WebGL2 context
 // and cached wallpaper texture so mobile scrolling stays fast and battery-friendly.
 
+import { createLiquidControls } from './controls.js';
+import { createGiftCrystal } from './crystal.js';
+
 // ============================================================================
 // 液态玻璃手动调参区（改完保存，浏览器刷新即生效；无需改其他任何文件）
 // ============================================================================
@@ -263,8 +266,12 @@ const SURFACE_SELECTOR = [
   '.message.user > .bubble.voice-only > .voice-message',
   '.message.assistant > .bubble.voice-only > .voice-message',
   '.live-stack > .live-transfer',
+  '.live-stack > .live-gift',
+  '.live-stack > .live-share-card',
   '.composer-wrap > .composer',
 ].join(',');
+
+const OVERLAY_SELECTOR = 'dialog.message-dialog[open]:not(.editing), dialog.gift-dialog[open] .gift-detail-panel, .chat-view > .spark-tray, #notice.visible, .gallery-app .gallery-capsule, .lg-thumb-lens';
 
 // Official bilalgursen/liquid-glass spring presets (omega, zeta).
 const SPRING_PRESS = { omega: 16, zeta: 0.6 };
@@ -327,6 +334,7 @@ class LiquidGlassEngine {
     this.scroller = null;
     this.glCanvas = null;
     this.gl = null;
+    this.giftCrystal = null;
     this.program = null;
     this.uniforms = {};
     this.backTex = null;
@@ -348,6 +356,11 @@ class LiquidGlassEngine {
     this.lightMixTarget = 0;
     this.pressed = null;
     this.hovered = null;
+    this.controls = createLiquidControls({
+      onLensChange: () => {
+        if (this.active && this.root) this.sync(this.root);
+      },
+    });
 
     this._onScroll = () => this.requestDraw(true);
     this._onResize = () => { this.backKey = ''; this.requestDraw(true); };
@@ -360,6 +373,9 @@ class LiquidGlassEngine {
       this.requestDraw();
     };
     this._onOrientation = e => this.handleOrientation(e);
+    this._onUiSync = () => {
+      if (this.active && this.root) this.sync(this.root);
+    };
   }
 
   initGL() {
@@ -367,7 +383,7 @@ class LiquidGlassEngine {
     try {
       const canvas = document.createElement('canvas');
       const gl = canvas.getContext('webgl2', {
-        alpha: true, antialias: false, depth: false, stencil: false,
+        alpha: true, antialias: false, depth: true, stencil: false,
         premultipliedAlpha: true, preserveDrawingBuffer: false,
       });
       if (!gl) return false;
@@ -427,6 +443,7 @@ class LiquidGlassEngine {
       try { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
     }
     this.gl = null;
+    this.giftCrystal = null;
     this.glCanvas = null;
     this.program = null;
     this.backTex = null;
@@ -441,30 +458,39 @@ class LiquidGlassEngine {
       el.style.removeProperty('--lg-sx');
       el.style.removeProperty('--lg-sy');
       entry.canvas?.remove();
+      el.querySelector('.gift-envelope-seal')?.removeAttribute('data-crystal-ready');
     }
     this.surfaces.clear();
     this.visible.clear();
   }
 
   sync(appRoot) {
+    if (!this.active) window.addEventListener('chenxin:ui-sync', this._onUiSync);
     this.active = true;
     this.root = appRoot;
-    const chatView = appRoot?.querySelector('.chat-view');
-    if (!chatView) {
+    this.controls.attach(appRoot);
+
+    const chatView = appRoot?.querySelector('.chat-view') || null;
+    const messages = chatView?.querySelector('#messages') || null;
+    const overlays = [...document.querySelectorAll(OVERLAY_SELECTOR)];
+    const chatSurfaces = chatView ? [...chatView.querySelectorAll(SURFACE_SELECTOR)] : [];
+
+    if (!chatSurfaces.length && !overlays.length) {
       this.detachChat();
       return;
     }
     if (!this.initGL()) return;
 
-    const messages = chatView.querySelector('#messages');
-    if (this.scroller !== messages) {
-      this.detachChat();
-      this.scroller = messages;
+    if (this.chatEl !== chatView || this.scroller !== messages) {
+      this.detachListeners();
       this.chatEl = chatView;
+      this.scroller = messages;
       messages?.addEventListener('scroll', this._onScroll, { passive: true });
-      chatView.addEventListener('pointerdown', this._onPointerDown, { passive: true });
-      chatView.addEventListener('pointermove', this._onPointerMove, { passive: true });
-      chatView.addEventListener('pointerleave', this._onPointerLeave, { passive: true });
+      const pointerHost = chatView || appRoot;
+      this.pointerHost = pointerHost;
+      pointerHost?.addEventListener('pointerdown', this._onPointerDown, { passive: true });
+      pointerHost?.addEventListener('pointermove', this._onPointerMove, { passive: true });
+      pointerHost?.addEventListener('pointerleave', this._onPointerLeave, { passive: true });
       window.addEventListener('pointerup', this._onPointerUp, { passive: true });
       window.addEventListener('pointercancel', this._onPointerUp, { passive: true });
       window.addEventListener('resize', this._onResize, { passive: true });
@@ -472,7 +498,7 @@ class LiquidGlassEngine {
         window.addEventListener('deviceorientation', this._onOrientation, { passive: true });
       }
 
-      if (typeof IntersectionObserver !== 'undefined') {
+      if (chatView && typeof IntersectionObserver !== 'undefined') {
         this.io = new IntersectionObserver(entries => {
           let changed = false;
           for (const e of entries) {
@@ -484,7 +510,7 @@ class LiquidGlassEngine {
       }
       if (typeof ResizeObserver !== 'undefined') {
         this.ro = new ResizeObserver(() => this.requestDraw(true));
-        this.ro.observe(chatView);
+        if (chatView) this.ro.observe(chatView);
       }
       if (!this.mo && typeof MutationObserver !== 'undefined') {
         this.mo = new MutationObserver(() => { this.backKey = ''; this.requestDraw(true); });
@@ -492,13 +518,14 @@ class LiquidGlassEngine {
       }
     }
 
-    const found = new Set(chatView.querySelectorAll(SURFACE_SELECTOR));
+    const found = new Set([...chatSurfaces, ...overlays]);
     for (const [el, entry] of this.surfaces) {
       if (!found.has(el) || !el.isConnected) {
         this.io?.unobserve(el);
         this.ro?.unobserve(el);
         this.visible.delete(el);
         entry.canvas.remove();
+        el.querySelector('.gift-envelope-seal')?.removeAttribute('data-crystal-ready');
         el.removeAttribute('data-lg-ready');
         el.style.removeProperty('--lg-tx');
         el.style.removeProperty('--lg-ty');
@@ -509,8 +536,8 @@ class LiquidGlassEngine {
     }
     for (const el of found) {
       if (this.surfaces.has(el)) continue;
-      const clipped = el.matches('.live-transfer');
-      const isComposer = el.matches('.composer');
+      const clipped = el.matches('.live-transfer,.live-redpacket,.live-gift,.live-share-card,.gift-detail-panel,.spark-tray');
+      const isStatic = el.matches('.composer, dialog.message-dialog, .gift-detail-panel, .spark-tray, #notice, .gallery-capsule, .lg-thumb-lens');
       const canvas = document.createElement('canvas');
       canvas.className = 'lg-lens-canvas' + (clipped ? ' is-flush' : '');
       canvas.setAttribute('aria-hidden', 'true');
@@ -520,11 +547,12 @@ class LiquidGlassEngine {
         canvas,
         ctx: canvas.getContext('2d'),
         clipped,
-        pinned: isComposer,
-        noSwell: isComposer,
+        pinned: isStatic,
+        noSwell: isStatic || el.matches('.incoming-call'),
         pad: clipped ? 0 : 26,
         ready: false,
         lastSig: '',
+        settleUntil: el.matches('.spark-tray, dialog.message-dialog, .gift-detail-panel, #notice') ? performance.now() + 380 : 0,
         press: { x: 0, v: 0 },
         pressTarget: 0,
         hoverX: { x: 0, v: 0 },
@@ -543,7 +571,7 @@ class LiquidGlassEngine {
       };
       this.surfaces.set(el, entry);
       this.visible.add(el);
-      if (!isComposer && this.io) this.io.observe(el);
+      if (!isStatic && this.io) this.io.observe(el);
       this.ro?.observe(el);
     }
 
@@ -551,12 +579,11 @@ class LiquidGlassEngine {
     this.requestDraw(true);
   }
 
-  detachChat() {
-    if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
+  detachListeners() {
     this.scroller?.removeEventListener('scroll', this._onScroll);
-    this.chatEl?.removeEventListener('pointerdown', this._onPointerDown);
-    this.chatEl?.removeEventListener('pointermove', this._onPointerMove);
-    this.chatEl?.removeEventListener('pointerleave', this._onPointerLeave);
+    this.pointerHost?.removeEventListener('pointerdown', this._onPointerDown);
+    this.pointerHost?.removeEventListener('pointermove', this._onPointerMove);
+    this.pointerHost?.removeEventListener('pointerleave', this._onPointerLeave);
     window.removeEventListener('pointerup', this._onPointerUp);
     window.removeEventListener('pointercancel', this._onPointerUp);
     window.removeEventListener('resize', this._onResize);
@@ -565,6 +592,12 @@ class LiquidGlassEngine {
     this.ro?.disconnect(); this.ro = null;
     this.scroller = null;
     this.chatEl = null;
+    this.pointerHost = null;
+  }
+
+  detachChat() {
+    if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
+    this.detachListeners();
     this.pressed = null;
     this.hovered = null;
     this.markFallback();
@@ -572,6 +605,8 @@ class LiquidGlassEngine {
 
   destroy() {
     this.active = false;
+    window.removeEventListener('chenxin:ui-sync', this._onUiSync);
+    this.controls.detach();
     this.detachChat();
     this.mo?.disconnect(); this.mo = null;
     this.releaseGL();
@@ -797,6 +832,8 @@ class LiquidGlassEngine {
       const entry = this.surfaces.get(el);
       if (!entry || !el.isConnected) continue;
 
+      if (now < entry.settleUntil) keepAnimating = true;
+
       if (reduced || entry.noSwell) {
         entry.glow = entry.noSwell ? 0 : entry.glowTarget;
         entry.press.x = entry.press.v = 0;
@@ -932,6 +969,29 @@ class LiquidGlassEngine {
 
       entry.ctx.clearRect(0, 0, cw, ch);
       entry.ctx.drawImage(this.glCanvas, 0, 0);
+      const seal = el.querySelector('.gift-envelope-seal');
+      if (seal && !el.classList.contains('is-unwrapping') && this.giftCrystal !== false) {
+        try {
+          this.giftCrystal ??= createGiftCrystal(gl, compileShader);
+          this.giftCrystal.draw({
+            canvas: seal.querySelector('.gift-crystal-model'),
+            seal,
+            rect: seal.getBoundingClientRect(),
+            shell: this.shellRect,
+            dark, dpr,
+            lightX: this.pointerX * this.lightMix,
+            lightY: this.pointerY * this.lightMix,
+          });
+        } catch (error) {
+          console.warn('Gift crystal rendering unavailable', error);
+          this.giftCrystal = false;
+          for (const gift of this.surfaces.keys()) {
+            gift.querySelector('.gift-envelope-seal')?.removeAttribute('data-crystal-ready');
+          }
+        } finally {
+          gl.useProgram(this.program);
+        }
+      }
       if (!entry.ready) {
         entry.ready = true;
         el.setAttribute('data-lg-ready', '');

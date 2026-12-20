@@ -1,4 +1,5 @@
 @import './shares.css';
+@import './gift.css';
 /* Default material. Media cards also use these values under either bubble theme. */
 :root{
  --bubble-neutral:255 255 255;

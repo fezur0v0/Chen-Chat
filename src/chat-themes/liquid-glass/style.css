@@ -1,6 +1,9 @@
 /* Liquid Glass theme for online bubbles, voice bars, transfer cards and red packets.
    Pairs with ./engine.js WebGL2 refraction lenses; keeps a crisp pure-CSS fallback when WebGL2 is unavailable. */
 @import './red-packet.css';
+@import './gift.css';
+@import './shares.css';
+@import './location.css';
 
 :root[data-bubble-theme=liquid-glass]{
  --lg-peer-bg:rgb(255 255 255 / .18);
@@ -198,6 +201,462 @@
  border-color:rgb(255 255 255 / .18);
 }
 
+/* ============================================================================
+   Liquid Glass UI Controls (Switch / Range Slider / Checkbox / Long-Press Menu)
+   100% isolated inside src/chat-themes/liquid-glass/
+   ============================================================================ */
+
+/* 1. Switch (Appearance .toggle & Prompt Library .library-switch)
+   Matches bilalgursen/liquid-glass Switch.tsx: pure solid white oblong pill at rest,
+   swelling into a real WebGL2 magnifying waterdrop lens while pressed/dragged/gliding. */
+:root[data-bubble-theme=liquid-glass] .toggle{
+ width:48px;
+ height:28px;
+ padding:3px;
+ border-radius:999px;
+ background:rgb(120 132 150 / .24);
+ border:0;
+ box-shadow:inset 0 1px 2px rgb(20 30 48 / .12);
+ touch-action:pan-y;
+ transition:background .24s ease,box-shadow .24s ease;
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .toggle{
+ background:rgb(255 255 255 / .16);
+}
+:root[data-bubble-theme=liquid-glass] .toggle.on,
+:root[data-bubble-theme=liquid-glass] .toggle[aria-checked=true]{
+ background:var(--accent);
+ box-shadow:inset 0 1px 2px rgb(0 0 0 / .08);
+}
+:root[data-bubble-theme=liquid-glass] .toggle>span{
+ width:26px;
+ height:22px;
+ border-radius:999px;
+ background:#ffffff;
+ border:0;
+ box-shadow:0 2px 6px rgb(20 32 52 / .18);
+ transition:transform .32s cubic-bezier(.22,1.25,.36,1),opacity .1s ease;
+}
+:root[data-bubble-theme=liquid-glass] .toggle.on>span,
+:root[data-bubble-theme=liquid-glass] .toggle[aria-checked=true]>span{
+ transform:translateX(16px);
+}
+:root[data-bubble-theme=liquid-glass] .toggle[data-lg-dragging]>span{
+ opacity:0;
+}
+:root[data-bubble-theme=liquid-glass] .library-switch{
+ touch-action:pan-y;
+}
+:root[data-bubble-theme=liquid-glass] .library-switch:before{
+ width:38px;
+ height:22px;
+ border-radius:999px;
+ background:rgb(120 132 150 / .24);
+ border:0;
+ box-shadow:inset 0 1px 2px rgb(20 30 48 / .12);
+ transition:background .24s ease;
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .library-switch:before{
+ background:rgb(255 255 255 / .16);
+}
+:root[data-bubble-theme=liquid-glass] .library-switch[aria-checked=true]:before{
+ background:var(--accent);
+}
+:root[data-bubble-theme=liquid-glass] .library-switch>span{
+ left:6px;
+ top:14px;
+ width:20px;
+ height:16px;
+ border-radius:999px;
+ background:#ffffff;
+ border:0;
+ box-shadow:0 1.5px 5px rgb(20 32 52 / .18);
+ transition:transform .32s cubic-bezier(.22,1.25,.36,1),opacity .1s ease;
+}
+:root[data-bubble-theme=liquid-glass] .library-switch[aria-checked=true]>span{
+ transform:translateX(12px);
+}
+:root[data-bubble-theme=liquid-glass] .library-switch[data-lg-dragging]>span{
+ opacity:0;
+}
+
+/* 2. Range Slider (100% opaque pure white pill at rest -> zero track bleed-through;
+   morphs into clear WebGL2 magnifying waterdrop lens only while pressed/dragging) */
+:root[data-bubble-theme=liquid-glass] input[type=range]:not(.voice-seek input){
+ appearance:none;
+ -webkit-appearance:none;
+ background:transparent;
+ cursor:pointer;
+}
+:root[data-bubble-theme=liquid-glass] input[type=range]:not(.voice-seek input)::-webkit-slider-runnable-track{
+ height:6px;
+ border-radius:999px;
+ background:linear-gradient(to right,var(--accent) 0 var(--range-fill,50%),rgb(120 132 150 / .22) var(--range-fill,50%) 100%);
+ box-shadow:inset 0 1px 2px rgb(20 30 48 / .12);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] input[type=range]:not(.voice-seek input)::-webkit-slider-runnable-track{
+ background:linear-gradient(to right,var(--accent) 0 var(--range-fill,50%),rgb(255 255 255 / .16) var(--range-fill,50%) 100%);
+}
+:root[data-bubble-theme=liquid-glass] input[type=range]:not(.voice-seek input)::-webkit-slider-thumb{
+ appearance:none;
+ -webkit-appearance:none;
+ width:30px;
+ height:20px;
+ margin-top:-7px;
+ border-radius:999px;
+ border:0;
+ background:#ffffff;
+ box-shadow:0 2px 7px rgb(20 32 52 / .20),0 0 0 .5px rgb(0 0 0 / .04);
+ transition:transform .22s cubic-bezier(.22,1.35,.36,1),opacity .12s ease;
+}
+:root[data-bubble-theme=liquid-glass] input[type=range][data-lg-dragging]::-webkit-slider-thumb{
+ opacity:0;
+}
+:root[data-bubble-theme=liquid-glass] input[type=range]:not(.voice-seek input)::-moz-range-track{
+ height:6px;
+ border-radius:999px;
+ background:rgb(120 132 150 / .22);
+}
+:root[data-bubble-theme=liquid-glass] input[type=range]:not(.voice-seek input)::-moz-range-progress{
+ height:6px;
+ border-radius:999px;
+ background:var(--accent);
+}
+:root[data-bubble-theme=liquid-glass] input[type=range]:not(.voice-seek input)::-moz-range-thumb{
+ width:30px;
+ height:20px;
+ border-radius:999px;
+ border:0;
+ background:#ffffff;
+ box-shadow:0 2px 7px rgb(20 32 52 / .20),0 0 0 .5px rgb(0 0 0 / .04);
+}
+:root[data-bubble-theme=liquid-glass] input[type=range][data-lg-dragging]::-moz-range-thumb{
+ opacity:0;
+}
+.lg-thumb-lens{
+ position:fixed;
+ z-index:220;
+ width:48px;
+ height:32px;
+ border-radius:999px;
+ pointer-events:none;
+ isolation:isolate;
+ transform:scale(1);
+ opacity:1;
+ background:linear-gradient(155deg,rgb(255 255 255 / .62),rgb(255 255 255 / .22));
+ border:1px solid rgb(255 255 255 / .84);
+ box-shadow:inset 0 1.5px 1px rgb(255 255 255 / .9),0 6px 18px -4px rgb(20 32 52 / .24);
+ animation:lg-thumb-in .18s cubic-bezier(.22,1.35,.36,1);
+ transition:opacity .14s ease;
+}
+.lg-thumb-lens[data-lg-ready]{
+ background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+}
+.lg-thumb-lens.is-tab-lens{
+ position:absolute;
+ z-index:0;
+}
+.lg-thumb-lens.is-leaving{
+ transform:scale(.76)!important;
+ opacity:0;
+}
+@keyframes lg-thumb-in{
+ from{transform:scale(.72);opacity:.2}
+ to{transform:scale(1);opacity:1}
+}
+
+/* 3. Checkbox (delicate slim white rounded checkmark on crystal glass cap; zero thick black tick) */
+:root[data-bubble-theme=liquid-glass] input[type=checkbox]:not([data-picker-model]):not(.sr-only){
+ appearance:none;
+ -webkit-appearance:none;
+ position:relative;
+ display:inline-grid;
+ place-items:center;
+ width:21px;
+ height:21px;
+ min-width:21px;
+ min-height:21px;
+ margin:0;
+ padding:0;
+ border-radius:7px;
+ border:1px solid rgb(120 134 156 / .36);
+ background:linear-gradient(155deg,rgb(255 255 255 / .62),rgb(255 255 255 / .22));
+ box-shadow:inset 0 1px 1px rgb(255 255 255 / .82),0 2px 6px rgb(20 32 52 / .07);
+ cursor:pointer;
+ transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .2s cubic-bezier(.22,1.35,.36,1);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] input[type=checkbox]:not([data-picker-model]):not(.sr-only){
+ border-color:rgb(255 255 255 / .24);
+ background:linear-gradient(155deg,rgb(255 255 255 / .14),rgb(255 255 255 / .05));
+ box-shadow:inset 0 1px 1px rgb(255 255 255 / .18),0 2px 6px rgb(0 0 0 / .24);
+}
+:root[data-bubble-theme=liquid-glass] input[type=checkbox]:not([data-picker-model]):not(.sr-only)::after{
+ content:"";
+ width:13px;
+ height:13px;
+ background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 8.4 6.5 11.7 12.8 4.6'/%3E%3C/svg%3E");
+ transform:scale(.3);
+ opacity:0;
+ transition:transform .22s cubic-bezier(.22,1.35,.36,1),opacity .14s ease;
+}
+:root[data-bubble-theme=liquid-glass] input[type=checkbox]:not([data-picker-model]):not(.sr-only):checked{
+ background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 88%,rgb(255 255 255)),color-mix(in srgb,var(--accent) 88%,rgb(24 32 46)));
+ border-color:color-mix(in srgb,var(--accent) 62%,rgb(255 255 255));
+ box-shadow:inset 0 1.5px 1px rgb(255 255 255 / .56),0 3px 10px -2px color-mix(in srgb,var(--accent) 42%,transparent);
+ animation:lg-check-pop .26s cubic-bezier(.22,1.35,.36,1);
+}
+:root[data-bubble-theme=liquid-glass] input[type=checkbox]:not([data-picker-model]):not(.sr-only):checked::after{
+ transform:scale(1);
+ opacity:1;
+}
+:root[data-bubble-theme=liquid-glass] input[type=checkbox]:not([data-picker-model]):not(.sr-only):active{
+ transform:scale(.9);
+}
+@keyframes lg-check-pop{
+ 0%{transform:scale(.84)}
+ 55%{transform:scale(1.1)}
+ 100%{transform:scale(1)}
+}
+
+/* 4. Long-Press Message Context Menu (3D WebGL2 refracting liquid-glass panel) */
+:root[data-bubble-theme=liquid-glass] dialog.message-dialog[open]:not(.editing){
+ isolation:isolate;
+ overflow:visible;
+ border-radius:24px;
+ padding:7px;
+ background:linear-gradient(155deg,rgb(255 255 255 / .56),rgb(255 255 255 / .24));
+ border:1px solid rgb(255 255 255 / .76);
+ box-shadow:inset 0 1.5px 1px rgb(255 255 255 / .84),0 14px 36px -8px rgb(20 32 52 / .22);
+ -webkit-backdrop-filter:blur(12px) saturate(145%);
+ backdrop-filter:blur(12px) saturate(145%);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] dialog.message-dialog[open]:not(.editing){
+ background:linear-gradient(155deg,rgb(34 40 52 / .56),rgb(18 22 30 / .42));
+ border-color:rgb(255 255 255 / .24);
+ box-shadow:inset 0 1px 1px rgb(255 255 255 / .22),0 16px 40px -8px rgb(0 0 0 / .54);
+}
+:root[data-bubble-theme=liquid-glass] dialog.message-dialog[open]:not(.editing)[data-lg-ready]{
+ background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+:root[data-bubble-theme=liquid-glass] dialog.message-dialog[open]:not(.editing) .message-menu{
+ position:relative;
+ z-index:1;
+ gap:2px;
+}
+:root[data-bubble-theme=liquid-glass] dialog.message-dialog[open]:not(.editing) .message-menu button{
+ min-height:44px;
+ border-radius:15px;
+ font-weight:500;
+ transition:background-color .14s ease,transform .14s ease;
+}
+:root[data-bubble-theme=liquid-glass] dialog.message-dialog[open]:not(.editing) .message-menu button:hover,
+:root[data-bubble-theme=liquid-glass] dialog.message-dialog[open]:not(.editing) .message-menu button:focus-visible{
+ background:rgb(255 255 255 / .36);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] dialog.message-dialog[open]:not(.editing) .message-menu button:hover,
+:root[data-bubble-theme=liquid-glass][data-theme=dark] dialog.message-dialog[open]:not(.editing) .message-menu button:focus-visible{
+ background:rgb(255 255 255 / .14);
+}
+:root[data-bubble-theme=liquid-glass] dialog.message-dialog[open]:not(.editing) .message-menu button:active{
+ transform:scale(.97);
+}
+
+/* 5. Chat Header ✦ Model & Preset Bottom-Sheet Drawer (keeps exact drawer layout & handle,
+   upgraded to 3D WebGL2 refracting liquid-glass surface) */
+:root[data-bubble-theme=liquid-glass] .chat-view .model-trigger{
+ transition:background-color .18s ease,box-shadow .18s ease,transform .18s cubic-bezier(.22,1.25,.36,1);
+}
+:root[data-bubble-theme=liquid-glass] .chat-view .model-trigger[aria-expanded=true]{
+ background:linear-gradient(145deg,rgb(255 255 255 / .70),rgb(255 255 255 / .30));
+ border:1px solid rgb(255 255 255 / .78);
+ box-shadow:inset 0 1px 1px rgb(255 255 255 / .84),0 4px 14px -3px rgb(22 34 56 / .16);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .chat-view .model-trigger[aria-expanded=true]{
+ background:linear-gradient(145deg,rgb(255 255 255 / .22),rgb(255 255 255 / .08));
+ border-color:rgb(255 255 255 / .26);
+ box-shadow:inset 0 1px 1px rgb(255 255 255 / .26),0 4px 14px -3px rgb(0 0 0 / .38);
+}
+:root[data-bubble-theme=liquid-glass] .chat-view > .spark-tray{
+ isolation:isolate;
+ background:linear-gradient(155deg,rgb(255 255 255 / .56),rgb(255 255 255 / .24));
+ border-color:rgb(255 255 255 / .76);
+ box-shadow:inset 0 1.5px 1px rgb(255 255 255 / .84),0 -12px 44px -8px rgb(20 32 52 / .20);
+ -webkit-backdrop-filter:blur(12px) saturate(145%);
+ backdrop-filter:blur(12px) saturate(145%);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .chat-view > .spark-tray{
+ background:linear-gradient(155deg,rgb(34 40 52 / .56),rgb(18 22 30 / .42));
+ border-color:rgb(255 255 255 / .24);
+ box-shadow:inset 0 1px 1px rgb(255 255 255 / .22),0 -14px 48px -8px rgb(0 0 0 / .48);
+}
+:root[data-bubble-theme=liquid-glass] .chat-view > .spark-tray[data-lg-ready]{
+ background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:0 -12px 40px -10px var(--lg-shade)!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+:root[data-bubble-theme=liquid-glass] .chat-view > .spark-tray > :not(.lg-lens-canvas){
+ position:relative;
+ z-index:1;
+}
+:root[data-bubble-theme=liquid-glass] .chat-view > .spark-tray .spark-group + .spark-group{
+ border-top-color:rgb(255 255 255 / .32);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .chat-view > .spark-tray .spark-group + .spark-group{
+ border-top-color:rgb(255 255 255 / .12);
+}
+:root[data-bubble-theme=liquid-glass] .chat-view > .spark-tray .model-choice{
+ background:rgb(255 255 255 / .24);
+ border-color:rgb(255 255 255 / .46);
+ transition:background-color .16s ease,border-color .16s ease,transform .14s ease;
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .chat-view > .spark-tray .model-choice{
+ background:rgb(255 255 255 / .06);
+ border-color:rgb(255 255 255 / .14);
+}
+:root[data-bubble-theme=liquid-glass] .chat-view > .spark-tray .model-choice[aria-pressed=true]{
+ background:rgb(255 255 255 / .62);
+ border-color:rgb(255 255 255 / .86);
+ box-shadow:inset 0 1px 1px rgb(255 255 255 / .88),0 3px 10px -4px rgb(20 32 52 / .14);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .chat-view > .spark-tray .model-choice[aria-pressed=true]{
+ background:rgb(255 255 255 / .18);
+ border-color:rgb(255 255 255 / .34);
+ box-shadow:inset 0 1px 1px rgb(255 255 255 / .24),0 3px 10px -4px rgb(0 0 0 / .36);
+}
+
+/* 6. Bottom Floating Toast (#notice — 3D WebGL2 refracting liquid-glass pill) */
+:root[data-bubble-theme=liquid-glass] #notice{
+ isolation:isolate;
+ overflow:visible;
+ border-radius:999px;
+ padding:11px 20px;
+ font-size:12px;
+ font-weight:500;
+ color:var(--ink);
+ background:linear-gradient(155deg,rgb(255 255 255 / .64),rgb(255 255 255 / .28));
+ border:1px solid rgb(255 255 255 / .78);
+ box-shadow:inset 0 1.5px 1px rgb(255 255 255 / .86),0 10px 26px -6px rgb(20 32 52 / .20);
+ -webkit-backdrop-filter:blur(12px) saturate(145%);
+ backdrop-filter:blur(12px) saturate(145%);
+ transform:translate(-50%,12px) scale(.92);
+ transition:opacity .18s ease,transform .24s cubic-bezier(.22,1.25,.36,1);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] #notice{
+ background:linear-gradient(155deg,rgb(36 42 54 / .62),rgb(18 22 30 / .46));
+ border-color:rgb(255 255 255 / .24);
+ box-shadow:inset 0 1px 1px rgb(255 255 255 / .22),0 12px 28px -6px rgb(0 0 0 / .48);
+}
+:root[data-bubble-theme=liquid-glass] #notice.visible{
+ transform:translate(-50%,0) scale(1);
+}
+:root[data-bubble-theme=liquid-glass] #notice[data-lg-ready]{
+ background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+:root[data-bubble-theme=liquid-glass] #notice .notice-text{
+ position:relative;
+ z-index:1;
+}
+
+/* 7. Segmented Tabs (Expression Panel 表情包/颜文字 & Gallery 时间轴/相册)
+   Pure solid resting pill that morphs into a spring-gliding WebGL2 magnifying waterdrop. */
+:root[data-bubble-theme=liquid-glass] .expression-tabs{
+ position:relative;
+ isolation:isolate;
+ gap:4px;
+ padding:4px;
+ border-radius:999px;
+ background:rgb(120 132 150 / .14);
+ box-shadow:inset 0 1px 2px rgb(20 30 48 / .08);
+ touch-action:pan-y;
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .expression-tabs{
+ background:rgb(255 255 255 / .10);
+ box-shadow:inset 0 1px 2px rgb(0 0 0 / .22);
+}
+:root[data-bubble-theme=liquid-glass] .expression-tabs button{
+ position:relative;
+ z-index:1;
+ border-radius:999px;
+ font-weight:550;
+ color:var(--muted);
+ transition:color .18s ease,background-color .16s ease,box-shadow .16s ease;
+}
+:root[data-bubble-theme=liquid-glass] .expression-tabs [aria-selected=true]{
+ background:#ffffff;
+ color:var(--ink);
+ box-shadow:0 2px 8px rgb(20 32 52 / .12),0 0 0 .5px rgb(0 0 0 / .03);
+ animation:none;
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .expression-tabs [aria-selected=true]{
+ background:rgb(255 255 255 / .18);
+ color:#ffffff;
+ box-shadow:inset 0 1px 0 rgb(255 255 255 / .24),0 2px 8px rgb(0 0 0 / .28);
+}
+:root[data-bubble-theme=liquid-glass] .expression-tabs[data-lg-tab-moving] [aria-selected=true]{
+ background:transparent;
+ box-shadow:none;
+}
+
+/* Gallery bottom floating capsule (3D WebGL2 refracting pill + sliding waterdrop tab indicator) */
+:root[data-bubble-theme=liquid-glass] .gallery-app .gallery-capsule{
+ isolation:isolate;
+ overflow:visible;
+ gap:4px;
+ padding:6px;
+ background:linear-gradient(155deg,rgb(255 255 255 / .62),rgb(255 255 255 / .28));
+ border:1px solid rgb(255 255 255 / .78);
+ box-shadow:inset 0 1.5px 1px rgb(255 255 255 / .86),0 10px 28px -6px rgb(20 32 52 / .20);
+ -webkit-backdrop-filter:blur(12px) saturate(145%);
+ backdrop-filter:blur(12px) saturate(145%);
+ touch-action:pan-y;
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .gallery-app .gallery-capsule{
+ background:linear-gradient(155deg,rgb(36 42 54 / .62),rgb(18 22 30 / .44));
+ border-color:rgb(255 255 255 / .24);
+ box-shadow:inset 0 1px 1px rgb(255 255 255 / .22),0 12px 30px -6px rgb(0 0 0 / .48);
+}
+:root[data-bubble-theme=liquid-glass] .gallery-app .gallery-capsule[data-lg-ready]{
+ background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+:root[data-bubble-theme=liquid-glass] .gallery-app .gallery-capsule .gallery-capsule-button{
+ position:relative;
+ z-index:1;
+ color:var(--gallery-muted);
+ transition:color .18s ease,background-color .16s ease,box-shadow .16s ease;
+}
+:root[data-bubble-theme=liquid-glass] .gallery-app .gallery-capsule .gallery-capsule-button[aria-selected=true]{
+ background:#ffffff;
+ color:var(--gallery-ink);
+ box-shadow:0 2px 9px rgb(20 32 52 / .15),0 0 0 .5px rgb(0 0 0 / .03);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .gallery-app .gallery-capsule .gallery-capsule-button[aria-selected=true]{
+ background:rgb(255 255 255 / .20);
+ color:#ffffff;
+ box-shadow:inset 0 1px 0 rgb(255 255 255 / .26),0 2px 9px rgb(0 0 0 / .32);
+}
+:root[data-bubble-theme=liquid-glass] .gallery-app .gallery-capsule[data-lg-tab-moving] .gallery-capsule-button[aria-selected=true]{
+ background:transparent;
+ box-shadow:none;
+}
+
 @media(prefers-reduced-motion:reduce){
  :root[data-bubble-theme=liquid-glass] .chat-view [data-lg-ready]{transform:none!important}
+ :root[data-bubble-theme=liquid-glass] input[type=checkbox]:checked,
+ .lg-thumb-lens{animation:none!important}
 }

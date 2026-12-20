@@ -1,0 +1,51 @@
+/* Two-tone ribbon on the translucent frosted gift surface. */
+:root[data-bubble-theme=frosted] .live-gift{
+ --gift-face:#45474b;
+ --gift-reverse:#17191d;
+ --gift-paper:color-mix(in srgb,rgb(var(--bubble-neutral) / calc(.56 * var(--glass-soften))),rgb(var(--bubble-neutral)) calc(var(--glass-solid) * 100%));
+ border-color:rgb(255 255 255 / .68);
+ border-radius:16px;
+ box-shadow:inset 0 1px 0 rgb(255 255 255 / .48),0 8px 24px -8px rgb(24 38 52 / .14);
+ backdrop-filter:blur(16px) saturate(135%);
+ -webkit-backdrop-filter:blur(16px) saturate(135%);
+}
+:root[data-bubble-theme=frosted] .gift-charms{display:block}
+:root[data-bubble-theme=frosted][data-theme=dark] .live-gift{
+ --gift-face:#d9dde3;
+ --gift-reverse:#929ba8;
+ border-color:rgb(255 255 255 / .18);
+ box-shadow:inset 0 1px 0 rgb(255 255 255 / .13),0 8px 24px -8px rgb(0 0 0 / .42);
+}
+:root[data-bubble-theme=frosted] .gift-dialog{
+ color:var(--ink);
+}
+:root[data-bubble-theme=frosted] .gift-detail-panel{
+ background:rgb(var(--bubble-neutral) / .85);
+ border:1px solid rgb(255 255 255 / .68);
+ border-radius:20px;
+ backdrop-filter:blur(18px) saturate(135%);
+ -webkit-backdrop-filter:blur(18px) saturate(135%);
+ box-shadow:inset 0 1px 0 rgb(255 255 255 / .52),0 14px 32px -10px rgb(24 36 48 / .22);
+}
+:root[data-bubble-theme=frosted] .gift-illustration{
+ background:rgb(var(--tint) / .12);
+ color:var(--quiet);
+}
+:root[data-bubble-theme=frosted] .gift-note{
+ background:transparent;color:var(--ink);border-radius:0;
+ border-block:1px dotted rgb(var(--tint) / .34);
+}
+:root[data-bubble-theme=frosted] button.gift-accept{
+ width:100%;border-radius:999px;background:#24272b;color:#f7f8fa;
+}
+:root[data-bubble-theme=frosted] .gift-received{color:var(--quiet)}
+:root[data-bubble-theme=frosted] button.gift-close{
+ color:var(--ink);background:transparent;border-color:currentColor;
+}
+:root[data-bubble-theme=frosted][data-theme=dark] .gift-detail-panel{
+ border-color:rgb(255 255 255 / .16);
+ box-shadow:inset 0 1px 0 rgb(255 255 255 / .12),0 14px 32px -10px rgb(0 0 0 / .45);
+}
+:root[data-bubble-theme=frosted][data-theme=dark] button.gift-accept{
+ background:#e8ebef;color:#25272c;
+}

@@ -1,0 +1,127 @@
+/* The crystal seal and envelope are specific to the liquid-glass theme. */
+:root[data-bubble-theme=liquid-glass]{
+ --gift-liquid-text:#292d33;
+ --gift-liquid-text-shadow:0 1px 2px rgb(255 255 255 / .65);
+ --gift-flap-fill:rgb(255 255 255 / .055);
+ --gift-seam-dark:rgb(46 55 65 / .30);
+ --gift-seam-light:rgb(255 255 255 / .88);
+ --gift-liquid-detail-veil:rgb(255 255 255 / .26);
+}
+:root[data-bubble-theme=liquid-glass][data-theme=dark]{
+ --gift-liquid-text:#f5f6f9;
+ --gift-liquid-text-shadow:0 1px 2px rgb(0 0 0 / .44);
+ --gift-flap-fill:rgb(255 255 255 / .035);
+ --gift-seam-dark:rgb(8 13 20 / .40);
+ --gift-seam-light:rgb(243 248 255 / .76);
+ --gift-liquid-detail-veil:rgb(12 14 20 / .25);
+}
+:root[data-bubble-theme=liquid-glass] .live-gift{
+ color:var(--gift-liquid-text);
+ border-radius:19px;
+ transform:translate3d(var(--lg-tx,0px),var(--lg-ty,0px),0) scale(var(--lg-sx,1),var(--lg-sy,1));
+ transform-origin:center;
+}
+:root[data-bubble-theme=liquid-glass] :is(.live-gift,.gift-detail-panel){
+ background:linear-gradient(155deg,var(--lg-glint),transparent 28%,transparent 76%,var(--lg-shade)),var(--lg-peer-bg);
+ border:1px solid var(--lg-rim);
+ box-shadow:inset 0 1.5px 2px var(--lg-glint),inset 0 -2px 3px var(--lg-shade),0 6px 18px -8px var(--lg-shade);
+ -webkit-backdrop-filter:blur(5px) saturate(125%);
+ backdrop-filter:blur(5px) saturate(125%);
+}
+:root[data-bubble-theme=liquid-glass] :is(.live-gift,.gift-detail-panel)[data-lg-ready]{
+ background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:0 6px 18px -8px var(--lg-shade)!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+:root[data-bubble-theme=liquid-glass] .live-gift:focus-visible{
+ outline:2px solid var(--gift-liquid-text);outline-offset:3px;
+}
+.gift-envelope{
+ position:absolute;inset:0;width:100%;height:100%;
+ pointer-events:none;
+}
+.gift-envelope-seam,.gift-envelope-highlight{
+ fill:none;stroke-linecap:round;stroke-linejoin:round;
+}
+.gift-envelope-seam{stroke:var(--gift-seam-dark);stroke-width:1.6}
+.gift-envelope-highlight{stroke:var(--gift-seam-light);stroke-width:.9}
+.gift-envelope-face{fill:var(--gift-flap-fill)}
+.gift-envelope-seal{
+ position:absolute;left:50%;top:52%;width:31%;aspect-ratio:1;
+ transform:translate(-50%,-50%);
+ filter:drop-shadow(0 1px 1.2px rgb(8 15 25 / .28));
+ pointer-events:none;
+}
+.gift-envelope-seal > :is(img,canvas){
+ position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+}
+.gift-crystal-model{visibility:hidden}
+.gift-envelope-seal[data-crystal-ready] .gift-crystal-model{visibility:visible}
+.gift-envelope-seal[data-crystal-ready] img{visibility:hidden}
+:root[data-bubble-theme=liquid-glass] .gift-word{
+ right:8%;bottom:7%;
+ font-size:clamp(16px,12.8cqw,32px);
+ text-shadow:var(--gift-liquid-text-shadow);
+}
+.is-unwrapping .gift-envelope-seal{
+ animation:gift-crystal-release 560ms cubic-bezier(.3,.08,.24,1) both;
+}
+.is-unwrapping .gift-envelope-flap{
+ transform-origin:50% 6%;transform-box:view-box;
+ animation:gift-envelope-open 560ms ease-in-out both;
+}
+@keyframes gift-crystal-release{
+ 0%{transform:translate(-50%,-50%) rotate(0);opacity:1}
+ 38%{transform:translate(-50%,-68%) rotate(18deg) scale(1.12);opacity:1}
+ 100%{transform:translate(-50%,-122%) rotate(40deg) scale(.8);opacity:0}
+}
+@keyframes gift-envelope-open{
+ 0%,22%{transform:scaleY(1);opacity:1}
+ 82%{transform:scaleY(-.12);opacity:.65}
+ 100%{transform:scaleY(-.24);opacity:0}
+}
+
+:root[data-bubble-theme=liquid-glass] .gift-dialog{color:var(--gift-liquid-text)}
+:root[data-bubble-theme=liquid-glass] .gift-dialog::backdrop{background:rgb(0 0 0 / .23)}
+:root[data-bubble-theme=liquid-glass] .gift-detail-panel{
+ position:relative;isolation:isolate;overflow:hidden;border-radius:24px;
+}
+:root[data-bubble-theme=liquid-glass] .gift-detail-panel::before{
+ content:"";position:absolute;inset:2px;z-index:0;border-radius:inherit;
+ background:var(--gift-liquid-detail-veil);pointer-events:none;
+}
+:root[data-bubble-theme=liquid-glass] .gift-detail-panel > :not(.lg-lens-canvas){
+ position:relative;z-index:1;
+}
+:root[data-bubble-theme=liquid-glass] .gift-illustration{
+ width:min(100%,190px);height:auto;aspect-ratio:1;
+ max-height:32dvh;background:rgb(255 255 255 / .14);
+ border:1px solid rgb(255 255 255 / .30);border-radius:15px;
+ color:inherit;
+}
+:root[data-bubble-theme=liquid-glass] .gift-detail-panel h2{
+ font-family:"Noto Serif SC","Songti SC",SimSun,serif;font-weight:500;
+ text-shadow:var(--gift-liquid-text-shadow);
+}
+:root[data-bubble-theme=liquid-glass] .gift-note{
+ background:transparent;color:inherit;border-radius:0;
+ border-top:1px solid rgb(255 255 255 / .28);
+ text-shadow:var(--gift-liquid-text-shadow);
+}
+:root[data-bubble-theme=liquid-glass] button.gift-accept{
+ width:78%;border-radius:999px;color:inherit;
+ border:1px solid var(--lg-rim);
+ background:linear-gradient(155deg,var(--lg-glint),transparent 55%,var(--lg-shade)),var(--lg-peer-bg);
+ box-shadow:inset 0 1px 1px var(--lg-glint),inset 0 -1px 2px var(--lg-shade),0 3px 9px -4px var(--lg-shade);
+ font:500 17px/1.2 var(--font-en);
+}
+:root[data-bubble-theme=liquid-glass] button.gift-accept:active{transform:scale(.97)}
+:root[data-bubble-theme=liquid-glass] .gift-received{color:inherit}
+:root[data-bubble-theme=liquid-glass] button.gift-close{
+ background:rgb(255 255 255 / .10);color:inherit;border-color:var(--lg-rim);
+}
+@media(prefers-reduced-motion:reduce){
+ .is-unwrapping :is(.gift-envelope-seal,.gift-envelope-flap){animation:none}
+}

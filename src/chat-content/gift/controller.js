@@ -1,5 +1,6 @@
 import {acceptGift,findGift,transferStatus} from '../transfers.js';
 import {renderGiftDetail} from './view.js';
+import {syncBubbleTheme} from '../../chat-themes/index.js';
 
 export function bindGifts({app,getState,persist,render}){
  const doc=app.ownerDocument;
@@ -31,6 +32,7 @@ export function bindGifts({app,getState,persist,render}){
    selected={id,index,sessionId};
    dialog.innerHTML=renderGiftDetail(current.part,transferStatus(current.message,index,current.part)==='done');
    dialog.showModal();
+   syncBubbleTheme(app);
   }finally{
    opening=false;
    card.classList.remove('is-unwrapping');
@@ -64,11 +66,13 @@ export function bindGifts({app,getState,persist,render}){
   const messages=app.querySelector('#messages');
   if(messages&&scroll!==undefined)messages.scrollTop=scroll;
   dialog.innerHTML=renderGiftDetail(gift.part,true);
+  syncBubbleTheme(app);
   dialog.querySelector('.gift-received').focus({preventScroll:true});
  });
 
  dialog.addEventListener('close',()=>{
   if(dialog.open||!selected)return;
+  syncBubbleTheme(app);
   const {id,index,sessionId}=selected;
   selected=null;
   if(getState().active===sessionId){

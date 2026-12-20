@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createState,normalizeState,exportData} from '../src/store.js';
-import {settleTransfer,transferStatus,openRedPacket,redpacketStatus} from '../src/chat-content/transfers.js';
+import {settleTransfer,transferStatus,openRedPacket,redpacketStatus,acceptGift} from '../src/chat-content/transfers.js';
 import {splitLiveReply} from '../src/chat-content/live.js';
 import {chat} from '../src/views.js';
 import {renderRedPacketDialog} from '../src/chat-content/red-packet.js';
@@ -50,4 +50,22 @@ test('red packet cards parse, open once, and persist across backup export/import
  assert.equal(redpacketStatus(saved,0,splitLiveReply(saved.text)[0]),'done');
  assert.match(chat(restored),/data-redpacket-status="done"[^>]*data-redpacket-index="0"/);
  assert(!chat(restored).includes('8.88'));
+});
+
+test('gifts select their decoration by bubble theme and keep the same receipt',()=>{
+ const state=createState();
+ const message={id:'gift1',role:'assistant',text:'<live>char：[礼物] 米白围巾|出门记得戴。</live>',time:1,attachments:[]};
+ state.sessions[0].messages=[message];
+ const [part]=splitLiveReply(message.text);
+ state.appearance.bubbleTheme='frosted';
+ assert.match(chat(state),/class="gift-ribbon"/);
+ assert.doesNotMatch(chat(state),/class="gift-envelope-seal"/);
+ state.appearance.bubbleTheme='liquid-glass';
+ assert.match(chat(state),/class="gift-envelope-seal"/);
+ assert.doesNotMatch(chat(state),/class="gift-ribbon"/);
+ assert.equal(acceptGift(message,0,part),true);
+ assert.equal(acceptGift(message,0,part),false);
+ const restored=normalizeState(JSON.parse(exportData(state)));
+ restored.appearance.bubbleTheme='frosted';
+ assert.match(chat(restored),/data-gift-received="true"/);
 });

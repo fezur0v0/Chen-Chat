@@ -1,0 +1,42 @@
+:root[data-bubble-theme=liquid-glass] .live-stack:has(>.liquid-location){
+ width:250px;
+}
+:root[data-bubble-theme=liquid-glass] .live-share-card.liquid-location{
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ gap:8px;
+ padding:8px;
+}
+.liquid-location-map{
+ position:relative;
+ display:grid;
+ place-items:center;
+ isolation:isolate;
+ overflow:hidden;
+ width:100%;
+ aspect-ratio:2.8;
+ border-radius:12px;
+ background:rgb(255 255 255 / .12);
+}
+/* Reuse the decorative map from the frosted card, with neutral glass colors. */
+.liquid-location-map::before{
+ content:"";
+ position:absolute;
+ inset:0;
+ z-index:-1;
+ background:center/cover no-repeat url('../frosted/river.svg');
+ filter:grayscale(1);
+ opacity:.48;
+}
+.liquid-location-pin{
+ display:grid;
+ place-items:center;
+ color:var(--ink);
+}
+.liquid-location-pin svg{width:20px;height:20px}
+.liquid-location .live-share-copy{padding:0 6px 5px;gap:4px}
+.liquid-location .live-share-copy strong{font-size:15px}
+:root[data-bubble-theme=liquid-glass][data-theme=dark] .liquid-location-map::before{
+ filter:grayscale(1) invert(1);
+ opacity:.34;
+}

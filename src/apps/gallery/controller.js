@@ -43,6 +43,7 @@ export function createGalleryApp({app,getState,setState,persist,notify,compressI
   const scroller=app.querySelector('.page-content'),scroll=scroller?.scrollTop||0;
   root.innerHTML=gallery(getState(),ui);if(scroller)scroller.scrollTop=top?0:scroll;
   syncKeyboard();
+  window.dispatchEvent(new Event('chenxin:ui-sync'));
   if(focus)root.querySelector(focus)?.focus({preventScroll:true});
  }
  function fail(error){
