@@ -62,6 +62,7 @@ uniform vec2 uCenter;         // body center in design units
 uniform vec2 uHalf;           // body half-width, half-height in design units
 uniform vec4 uCorners;        // tl, tr, br, bl radii in design units
 uniform vec4 uFieldCorners;   // softened corner radii (at least band) for crease-free bend
+uniform float uTicketPart;    // 0 rectangle, 1 body, 2 stub
 uniform float uBevel;         // dome bevel width in design units
 uniform float uBand;          // bend field band width in design units (0 on pills)
 uniform float uDark;          // 0 light, 1 dark
@@ -105,8 +106,31 @@ float bodyRect(vec2 p, vec4 r) {
   return roundRect(p, uHalf, p.x < 0.0 ? (p.y < 0.0 ? r.x : r.w) : (p.y < 0.0 ? r.y : r.z));
 }
 
-float shape(vec2 p) { return bodyRect(p, uCorners); }
-float field(vec2 p) { return bodyRect(p, uFieldCorners); }
+float ticketShape(vec2 p, float dist) {
+  float part = uTicketPart;
+  if (part < 0.5) return dist;
+  // Each piece has quarter-circle cutouts at the joint. The stub's free
+  // edge has five round perforations; all cut edges use the same optics.
+  float seam = part < 1.5 ? uHalf.x : -uHalf.x;
+  // CSS cuts the same eight slots in both faces. A full bevel on
+  // both touching edges would overpower the transparent perforations.
+  if (p.x * seam > 0.0) {
+    dist = abs(p.y) - uHalf.y;
+  }
+  float notch = 8.0 * uCssPx;
+  dist = max(dist, notch - length(p - vec2(seam, -uHalf.y)));
+  dist = max(dist, notch - length(p - vec2(seam, uHalf.y)));
+  if (part > 1.5) {
+    for (int i = 0; i < 5; ++i) {
+      float y = (-0.76 + 0.38 * float(i)) * uHalf.y;
+      dist = max(dist, 4.0 * uCssPx - length(p - vec2(uHalf.x, y)));
+    }
+  }
+  return dist;
+}
+
+float shape(vec2 p) { return ticketShape(p, bodyRect(p, uCorners)); }
+float field(vec2 p) { return ticketShape(p, bodyRect(p, uFieldCorners)); }
 
 // Smooth dome height profile from bilalgursen/liquid-glass (engine.ts).
 float height(vec2 p, float bevel) {
@@ -268,10 +292,11 @@ const SURFACE_SELECTOR = [
   '.live-stack > .live-transfer',
   '.live-stack > .live-gift',
   '.live-stack > .live-share-card',
+  '.live-stack > .ticket-card .ticket-face',
   '.composer-wrap > .composer',
 ].join(',');
 
-const OVERLAY_SELECTOR = 'dialog.message-dialog[open]:not(.editing), dialog.gift-dialog[open] .gift-detail-panel, .chat-view > .spark-tray, #notice.visible, .gallery-app .gallery-capsule, .lg-thumb-lens';
+const OVERLAY_SELECTOR = 'dialog.message-dialog[open]:not(.editing), dialog.gift-dialog[open] .gift-detail-panel, dialog.ticket-dialog[open] .ticket-face, .chat-view > .spark-tray, #notice.visible, .gallery-app .gallery-capsule, .lg-thumb-lens';
 
 // Official bilalgursen/liquid-glass spring presets (omega, zeta).
 const SPRING_PRESS = { omega: 16, zeta: 0.6 };
@@ -413,7 +438,7 @@ class LiquidGlassEngine {
 
       const names = [
         'uSize', 'uViewportSize', 'uOriginPx', 'uUnit', 'uDpr', 'uCssPx', 'uDevicePx',
-        'uCenter', 'uHalf', 'uCorners', 'uFieldCorners', 'uBevel', 'uBand',
+        'uCenter', 'uHalf', 'uCorners', 'uFieldCorners', 'uTicketPart', 'uBevel', 'uBand',
         'uDark', 'uTint', 'uTintAmount',
         'uRefract', 'uMag', 'uDisp', 'uBlurCenter', 'uBlurEdge', 'uBlurShift',
         'uRim', 'uFresnel', 'uInner', 'uTopRefl', 'uTopBase', 'uCaustic', 'uBezelShine', 'uBaseGlow', 'uVeil',
@@ -453,10 +478,10 @@ class LiquidGlassEngine {
   markFallback() {
     for (const [el, entry] of this.surfaces) {
       el.removeAttribute('data-lg-ready');
-      el.style.removeProperty('--lg-tx');
-      el.style.removeProperty('--lg-ty');
-      el.style.removeProperty('--lg-sx');
-      el.style.removeProperty('--lg-sy');
+      entry.motionHost.style.removeProperty('--lg-tx');
+      entry.motionHost.style.removeProperty('--lg-ty');
+      entry.motionHost.style.removeProperty('--lg-sx');
+      entry.motionHost.style.removeProperty('--lg-sy');
       entry.canvas?.remove();
       el.querySelector('.gift-envelope-seal')?.removeAttribute('data-crystal-ready');
     }
@@ -527,17 +552,17 @@ class LiquidGlassEngine {
         entry.canvas.remove();
         el.querySelector('.gift-envelope-seal')?.removeAttribute('data-crystal-ready');
         el.removeAttribute('data-lg-ready');
-        el.style.removeProperty('--lg-tx');
-        el.style.removeProperty('--lg-ty');
-        el.style.removeProperty('--lg-sx');
-        el.style.removeProperty('--lg-sy');
+        entry.motionHost.style.removeProperty('--lg-tx');
+        entry.motionHost.style.removeProperty('--lg-ty');
+        entry.motionHost.style.removeProperty('--lg-sx');
+        entry.motionHost.style.removeProperty('--lg-sy');
         this.surfaces.delete(el);
       }
     }
     for (const el of found) {
       if (this.surfaces.has(el)) continue;
-      const clipped = el.matches('.live-transfer,.live-redpacket,.live-gift,.live-share-card,.gift-detail-panel,.spark-tray');
-      const isStatic = el.matches('.composer, dialog.message-dialog, .gift-detail-panel, .spark-tray, #notice, .gallery-capsule, .lg-thumb-lens');
+      const clipped = el.matches('.live-transfer,.live-redpacket,.live-gift,.live-share-card,.ticket-face,.gift-detail-panel,.spark-tray');
+      const isStatic = el.matches('.composer, dialog.message-dialog, .gift-detail-panel, dialog.ticket-dialog .ticket-face, .spark-tray, #notice, .gallery-capsule, .lg-thumb-lens');
       const canvas = document.createElement('canvas');
       canvas.className = 'lg-lens-canvas' + (clipped ? ' is-flush' : '');
       canvas.setAttribute('aria-hidden', 'true');
@@ -545,14 +570,16 @@ class LiquidGlassEngine {
       const entry = {
         el,
         canvas,
+        // One spring drives both lenses. The detachable stub keeps its own rotation.
+        motionHost: el.matches('.ticket-card > .ticket-main') ? el.parentElement : el,
         ctx: canvas.getContext('2d'),
         clipped,
         pinned: isStatic,
-        noSwell: isStatic || el.matches('.incoming-call'),
+        noSwell: isStatic || el.matches('.incoming-call,.ticket-stub'),
         pad: clipped ? 0 : 26,
         ready: false,
         lastSig: '',
-        settleUntil: el.matches('.spark-tray, dialog.message-dialog, .gift-detail-panel, #notice') ? performance.now() + 380 : 0,
+        settleUntil: el.matches('dialog.ticket-dialog .ticket-face') ? performance.now() + 500 : el.matches('.spark-tray, dialog.message-dialog, .gift-detail-panel, #notice') ? performance.now() + 380 : 0,
         press: { x: 0, v: 0 },
         pressTarget: 0,
         hoverX: { x: 0, v: 0 },
@@ -625,8 +652,13 @@ class LiquidGlassEngine {
     }
   }
 
+  pointerSurface(target) {
+    const card = target?.closest?.('.ticket-card');
+    return card ? card.querySelector('.ticket-main') : target?.closest?.(SURFACE_SELECTOR);
+  }
+
   handlePointerDown(e) {
-    const el = e.target?.closest?.(SURFACE_SELECTOR);
+    const el = this.pointerSurface(e.target);
     if (!el || !this.surfaces.has(el)) return;
     const entry = this.surfaces.get(el);
     if (entry.noSwell) {
@@ -641,6 +673,7 @@ class LiquidGlassEngine {
     entry.glowY = e.clientY - (rect.top + rect.height / 2);
     entry.glowTarget = 1;
     entry.pressTarget = 1;
+    if (entry.motionHost !== el) entry.press.v = 9;
     entry.hoverTarget = 1;
     entry.pullGoalX = 0;
     entry.pullGoalY = 0;
@@ -651,7 +684,7 @@ class LiquidGlassEngine {
 
   handlePointerMove(e) {
     this.updatePointerLight(e);
-    const overEl = e.target?.closest?.(SURFACE_SELECTOR);
+    const overEl = this.pointerSurface(e.target);
     const rawEntry = overEl && this.surfaces.has(overEl) ? this.surfaces.get(overEl) : null;
     const overEntry = rawEntry && !rawEntry.noSwell ? rawEntry : null;
     if (overEntry !== this.hovered) {
@@ -858,12 +891,13 @@ class LiquidGlassEngine {
         const hyWobble = entry.hoverY.x * 0.024;
         const tx = entry.pullX.x;
         const ty = entry.pullY.x;
-        const stretchX = 1 + hxWobble + p * 0.028 + Math.abs(tx) * 0.006 - Math.abs(ty) * 0.003;
-        const stretchY = 1 + hyWobble + p * 0.036 + Math.abs(ty) * 0.006 - Math.abs(tx) * 0.003;
-        el.style.setProperty('--lg-tx', `${tx.toFixed(2)}px`);
-        el.style.setProperty('--lg-ty', `${ty.toFixed(2)}px`);
-        el.style.setProperty('--lg-sx', stretchX.toFixed(4));
-        el.style.setProperty('--lg-sy', stretchY.toFixed(4));
+        const ticket = entry.motionHost !== el;
+        const stretchX = 1 + hxWobble + p * (ticket ? -0.038 : 0.028) + Math.abs(tx) * 0.006 - Math.abs(ty) * 0.003;
+        const stretchY = 1 + hyWobble + p * (ticket ? -0.065 : 0.036) + Math.abs(ty) * 0.006 - Math.abs(tx) * 0.003;
+        entry.motionHost.style.setProperty('--lg-tx', `${tx.toFixed(2)}px`);
+        entry.motionHost.style.setProperty('--lg-ty', `${ty.toFixed(2)}px`);
+        entry.motionHost.style.setProperty('--lg-sx', stretchX.toFixed(4));
+        entry.motionHost.style.setProperty('--lg-sy', stretchY.toFixed(4));
       }
 
       const rect = el.getBoundingClientRect();
@@ -933,6 +967,8 @@ class LiquidGlassEngine {
       gl.uniform2f(u.uHalf, hx, hy);
       gl.uniform4f(u.uCorners, r[0], r[1], r[2], r[3]);
       gl.uniform4f(u.uFieldCorners, fieldCorner(r[0]), fieldCorner(r[1]), fieldCorner(r[2]), fieldCorner(r[3]));
+      const ticketPart = el.matches('.ticket-main') ? 1 : el.matches('.ticket-stub') ? 2 : 0;
+      gl.uniform1f(u.uTicketPart, ticketPart);
       gl.uniform1f(u.uBevel, bevel);
       gl.uniform1f(u.uBand, band);
       gl.uniform3f(u.uTint, tint[0], tint[1], tint[2]);

@@ -4,6 +4,7 @@ import {createState,normalizeState,exportData} from '../src/store.js';
 import {settleTransfer,transferStatus,openRedPacket,redpacketStatus,acceptGift} from '../src/chat-content/transfers.js';
 import {splitLiveReply} from '../src/chat-content/live.js';
 import {chat} from '../src/views.js';
+import {tearProgress,ticketSeam} from '../src/chat-themes/liquid-glass/ticket.js';
 import {renderRedPacketDialog} from '../src/chat-content/red-packet.js';
 function fixture(){const state=createState();state.sessions[0].messages=[{id:'source',role:'assistant',text:'<live>\nchar：[转账] 52|奶茶钱\nchar：[转账] 88|打车费\nuser：[转账] 100|我的转账\n</live>',time:1,attachments:[]}];return state;}
 test('each received transfer settles once and appends a persistent matching receipt',()=>{
@@ -68,4 +69,64 @@ test('gifts select their decoration by bubble theme and keep the same receipt',(
  const restored=normalizeState(JSON.parse(exportData(state)));
  restored.appearance.bubbleTheme='frosted';
  assert.match(chat(restored),/data-gift-received="true"/);
+});
+
+test('liquid glass red packets use a ticket and keep its amount hidden until claimed',()=>{
+ const state=createState();
+ state.appearance.bubbleTheme='liquid-glass';
+ const message={id:'ticket',role:'assistant',text:'<live>char：[红包] 晚安好梦|88.88</live>',time:1,attachments:[]};
+ state.sessions[0].messages=[message];
+ const [part]=splitLiveReply(message.text);
+ assert.match(chat(state),/class="live-redpacket ticket-card"/);
+ assert.match(chat(state),/class="ticket-heart"/);
+ assert.match(chat(state),/class="ticket-barcode"/);
+ assert(!chat(state).includes('88.88'));
+ const pending=renderRedPacketDialog(state,part,'pending');
+ assert.match(pending,/class="ticket-face ticket-stub" data-redpacket-open/);
+ assert(!pending.includes('88.88'));
+ assert.match(pending,/ticket-greeting ticket-foil/);
+ assert.doesNotMatch(pending,/点击副券领取|向右拉开票根|>開</);
+ openRedPacket(state,message.id,0);
+ const claimed=renderRedPacketDialog(state,part,'done');
+ assert.match(claimed,/88\.88/);
+ assert.doesNotMatch(claimed+chat(state),/已领取|Received|点击领取/);
+ assert(!claimed.includes('data-redpacket-open'));
+ assert(!chat(state).includes('88.88'));
+ state.appearance.bubbleTheme='frosted';
+ assert.match(chat(state),/data-redpacket-status="done"/);
+ assert(!chat(state).includes('ticket-card'));
+ assert.match(renderRedPacketDialog(state,part,'done'),/已领取/);
+ const envelope=renderRedPacketDialog(state,part,'pending');
+ assert.match(envelope,/>開<\/button>/);
+ assert.doesNotMatch(envelope,/ticket-/);
+});
+
+test('ticket tears track either direction and require a deliberate stroke to the far end',()=>{
+ for(const direction of [1,-1]){
+  const position=y=>direction>0?y:200-y;
+  const progress=(a,b)=>tearProgress(position(a),position(b),200,direction);
+  assert.equal(progress(9,9),0);
+  assert.equal(progress(9,100),.5);
+  assert.equal(progress(9,191),1);
+  assert.equal(progress(100,200),1);
+  assert.equal(progress(100,80),0);
+  assert(progress(175,200)<.9);
+  assert.equal(tearProgress(100,100,200,direction,.4),.4);
+  assert.equal(tearProgress(100,100,200,direction,1.2),1);
+  assert.equal(tearProgress(100,100,200,direction,-1),0);
+ }
+});
+
+test('the liquid ticket has eight matching slits that widen into the final cuts from either end',()=>{
+ const seam=(progress,sign=1)=>ticketSeam(195,progress,sign*Math.atan(progress*36/195),progress**2*9);
+ const intact=seam(0),half=seam(.5),open=seam(.9);
+ assert.equal(intact.slots.length,8);
+ assert(intact.slots.every(({x,y})=>x<1&&y===2.5));
+ assert.equal(intact.path,'');
+ assert.match(half.path,/^M/);
+ assert.equal(half.slots[0].x,5);
+ assert.deepEqual(half.slots,seam(.5,-1).slots.reverse());
+ assert(open.slots.every(({x,y})=>x===5&&y===5));
+ assert.equal(open.path,'');
+ assert.deepEqual(open,seam(1));
 });

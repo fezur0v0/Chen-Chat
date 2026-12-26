@@ -656,7 +656,7 @@
 }
 
 @media(prefers-reduced-motion:reduce){
- :root[data-bubble-theme=liquid-glass] .chat-view [data-lg-ready]{transform:none!important}
+ :root[data-bubble-theme=liquid-glass] .chat-view [data-lg-ready]:not(.ticket-face){transform:none!important}
  :root[data-bubble-theme=liquid-glass] input[type=checkbox]:checked,
  .lg-thumb-lens{animation:none!important}
 }
